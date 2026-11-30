@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "resultSince": "2026-11-29T04:55:51.975Z",
+  "resultSince": "2026-11-30T05:01:35.046Z",
   "deepChecked": false,
   "retreats": 24,
   "passed": 24,
@@ -21,9 +21,9 @@
     {
       "promo": 72330,
       "name": "Group Retreat",
-      "start": "2026-11-29",
+      "start": "2026-11-30",
       "nights": 1,
-      "url": "https://krishnamurticentre.innstyle.co.uk/enquiries/72330?start_date=2026-11-29&nights=1&occupancies_attributes%5Badults%5D=1&bo=1964&promotion=72330",
+      "url": "https://krishnamurticentre.innstyle.co.uk/enquiries/72330?start_date=2026-11-30&nights=1&occupancies_attributes%5Badults%5D=1&bo=1964&promotion=72330",
       "checks": {
         "promotion": "ok"
       },
