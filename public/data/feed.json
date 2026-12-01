@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-11-30T05:00:44.597Z",
+  "generatedAt": "2026-12-01T05:59:04.630Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "6ff68ab5ea",
@@ -13,9 +13,9 @@
       "n": 314
     },
     "videos/kft/index.json": {
-      "v": "c5cfbeda14",
-      "bytes": 240255,
-      "n": 1151
+      "v": "b726dc818f",
+      "bytes": 240416,
+      "n": 1152
     },
     "videos/kft/playlists.json": {
       "v": "beacdc4dcd",
@@ -23,9 +23,9 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "9dda069060",
-      "bytes": 41687,
-      "n": 53
+      "v": "d30f749be5",
+      "bytes": 41826,
+      "n": 54
     },
     "videos/official/index.json": {
       "v": "5b0e22c13b",
@@ -63,17 +63,17 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "b08fa64d23",
-      "bytes": 26606,
+      "v": "065cc237cc",
+      "bytes": 26634,
       "n": 133
     },
     "search.json": {
-      "v": "fce9ecacc5",
-      "bytes": 811892,
-      "n": 7383
+      "v": "711bc69d16",
+      "bytes": 811973,
+      "n": 7384
     },
     "coverage.json": {
-      "v": "6e8345e7d1",
+      "v": "f9af534149",
       "bytes": 951,
       "n": 3326
     }
@@ -81,8 +81,8 @@
   "counts": {
     "uoc": 306,
     "collection": 314,
-    "kft": 1151,
-    "kftShorts": 21,
+    "kft": 1152,
+    "kftShorts": 22,
     "official": 2221,
     "other": 1,
     "archive": 3326,
@@ -376,6 +376,16 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "r_3Ghy3Jqt0",
+        "title": "Do not become good - be good",
+        "date": "2026-11-30",
+        "thumbnail": "https://i.ytimg.com/vi/r_3Ghy3Jqt0/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
+      {
         "id": "ND5G3Fc_VQM",
         "title": "Ending problems",
         "date": "2026-11-29",
@@ -460,16 +470,6 @@
         "title": "What is pleasure?",
         "date": "2026-11-25",
         "thumbnail": "https://i.ytimg.com/vi/7MhAZZ2Et2A/mqdefault.jpg",
-        "kind": "short",
-        "format": "extract",
-        "short": true,
-        "channel": "kft"
-      },
-      {
-        "id": "xauybr7leF8",
-        "title": "Are human beings programmed like computers?",
-        "date": "2026-11-24",
-        "thumbnail": "https://i.ytimg.com/vi/xauybr7leF8/mqdefault.jpg",
         "kind": "short",
         "format": "extract",
         "short": true,
@@ -580,12 +580,6 @@
     ]
   },
   "retreats": [
-    {
-      "promo": 72330,
-      "name": "Group Retreat",
-      "start": "2026-11-30",
-      "nights": 1
-    },
     {
       "promo": 75544,
       "name": "Silent Retreat",
