@@ -1,11 +1,11 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-01T05:59:04.630Z",
+  "generatedAt": "2026-12-02T05:56:37.033Z",
   "files": {
     "podcasts/uoc.json": {
-      "v": "6ff68ab5ea",
-      "bytes": 733192,
-      "n": 306
+      "v": "2781495ae1",
+      "bytes": 736022,
+      "n": 307
     },
     "podcasts/collection.json": {
       "v": "7bfa050aca",
@@ -13,9 +13,9 @@
       "n": 314
     },
     "videos/kft/index.json": {
-      "v": "b726dc818f",
-      "bytes": 240416,
-      "n": 1152
+      "v": "a25dcd63fd",
+      "bytes": 240576,
+      "n": 1153
     },
     "videos/kft/playlists.json": {
       "v": "beacdc4dcd",
@@ -23,14 +23,14 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "d30f749be5",
-      "bytes": 41826,
-      "n": 54
+      "v": "2abf7c0628",
+      "bytes": 41973,
+      "n": 55
     },
     "videos/official/index.json": {
-      "v": "5b0e22c13b",
-      "bytes": 487027,
-      "n": 2221
+      "v": "c5dd018c38",
+      "bytes": 487241,
+      "n": 2222
     },
     "videos/official/playlists.json": {
       "v": "87b0b3d58b",
@@ -38,9 +38,9 @@
       "n": 12
     },
     "videos/official/descriptions.json": {
-      "v": "73bad04f13",
-      "bytes": 88554,
-      "n": 133
+      "v": "f3718d88ce",
+      "bytes": 89072,
+      "n": 134
     },
     "videos/other/index.json": {
       "v": "b1b4246ede",
@@ -63,27 +63,27 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "065cc237cc",
-      "bytes": 26634,
+      "v": "c49dde11b4",
+      "bytes": 26662,
       "n": 133
     },
     "search.json": {
-      "v": "711bc69d16",
-      "bytes": 811973,
-      "n": 7384
+      "v": "430d1d9841",
+      "bytes": 812483,
+      "n": 7387
     },
     "coverage.json": {
-      "v": "f9af534149",
-      "bytes": 951,
+      "v": "67c3f9853e",
+      "bytes": 952,
       "n": 3326
     }
   },
   "counts": {
-    "uoc": 306,
+    "uoc": 307,
     "collection": 314,
-    "kft": 1152,
-    "kftShorts": 22,
-    "official": 2221,
+    "kft": 1153,
+    "kftShorts": 23,
+    "official": 2222,
     "other": 1,
     "archive": 3326,
     "archiveWithVideo": 3326,
@@ -94,6 +94,18 @@
       "title": "Urgency of Change • The Krishnamurti Podcast",
       "image": "https://pbcdn1.podbean.com/imglogo/image-logo/5956680/Podcast-Cover-Art-2025-m.jpg",
       "episodes": [
+        {
+          "key": "u307",
+          "id": "krishnamurti.podbean.com/a9c66d98-a473-3874-aeeb-c1e7cf218e2a",
+          "number": 307,
+          "title": "Krishnamurti on Logic & Reason",
+          "date": "2026-12-02T05:30:00.000Z",
+          "durationSec": 3961,
+          "audioUrl": "https://mcdn.podbean.com/mf/web/pxftgwmqfdeqrtdx/307_Urgency_of_Changebpsox.mp3",
+          "link": "https://krishnamurti.podbean.com/e/krishnamurti-on-logic-reason/",
+          "description": "‘One has to be very sane, rational, logical, first and then you can discard logic. Logic and reason put aside all theories, all hypothesis.’\n\nThis episode on Logic & Reason has five sections.\n\nThe first extract (2:37) is from Krishnamurti’s first talk in Saanen 1977, and is…",
+          "theme": "Logic & Reason"
+        },
         {
           "key": "u306",
           "id": "krishnamurti.podbean.com/32b0b5d3-4d54-3edb-a5b3-839ef9a5101c",
@@ -201,18 +213,6 @@
           "link": "https://krishnamurti.podbean.com/e/krishnamurti-on-children/",
           "description": "‘If you’re concerned about your own children, what is your responsibility? Amusement? Entertainment? Pleasure? That seems to be the road that everyone is following.’\n\nThis episode on Children has four sections.\n\nThe first extract (2:45) is from Krishnamurti’s second discussion…",
           "theme": "Children"
-        },
-        {
-          "key": "u297",
-          "id": "krishnamurti.podbean.com/17d225d0-d1af-373f-90a7-67e25ca1e72b",
-          "number": 297,
-          "title": "Krishnamurti on Activism and Social Change",
-          "date": "2026-07-01T04:30:00.000Z",
-          "durationSec": 4227,
-          "audioUrl": "https://mcdn.podbean.com/mf/web/uus62is7s7ye75h8/297_Urgency_of_Change9e1hf.mp3",
-          "link": "https://krishnamurti.podbean.com/e/krishnamurti-on-activism-and-social-change/",
-          "description": "‘We are always talking about outward change in the social structure, either through violence or through peaceful means. The problem is much deeper than mere social change.’\n\nThis episode on Activism & Social Change has three sections.\n\nThe first extract (2:48) is from the third…",
-          "theme": "Activism and Social Change"
         }
       ]
     },
@@ -376,6 +376,16 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "IEmDmaeslso",
+        "title": "Out of learning comes order",
+        "date": "2026-12-01",
+        "thumbnail": "https://i.ytimg.com/vi/IEmDmaeslso/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
+      {
         "id": "r_3Ghy3Jqt0",
         "title": "Do not become good - be good",
         "date": "2026-11-30",
@@ -464,19 +474,19 @@
         "format": "extract",
         "short": true,
         "channel": "kft"
-      },
-      {
-        "id": "7MhAZZ2Et2A",
-        "title": "What is pleasure?",
-        "date": "2026-11-25",
-        "thumbnail": "https://i.ytimg.com/vi/7MhAZZ2Et2A/mqdefault.jpg",
-        "kind": "short",
-        "format": "extract",
-        "short": true,
-        "channel": "kft"
       }
     ],
     "officialChannel": [
+      {
+        "id": "rjs11Tqxwuw",
+        "title": "J. Krishnamurti - Rome 1968 - Public Talk 3 - The foundation of order, freedom, virtue...",
+        "date": "2026-12-01",
+        "thumbnail": "https://i.ytimg.com/vi/rjs11Tqxwuw/mqdefault.jpg",
+        "kind": "full",
+        "format": "audio",
+        "short": false,
+        "channel": "official"
+      },
       {
         "id": "aHxI0J_Ln1w",
         "title": "Why do we have images about ourselves?",
@@ -564,16 +574,6 @@
         "thumbnail": "https://i.ytimg.com/vi/s3R5gc5hvMs/mqdefault.jpg",
         "kind": "extract",
         "format": "extract",
-        "short": false,
-        "channel": "official"
-      },
-      {
-        "id": "PAoiDrJqvsw",
-        "title": "J. Krishnamurti - Paris 1965 - Public Talk 4 - The process of meditation",
-        "date": "2026-10-27",
-        "thumbnail": "https://i.ytimg.com/vi/PAoiDrJqvsw/mqdefault.jpg",
-        "kind": "full",
-        "format": "audio",
         "short": false,
         "channel": "official"
       }
