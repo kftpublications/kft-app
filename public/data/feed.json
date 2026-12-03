@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-02T05:56:37.033Z",
+  "generatedAt": "2026-12-03T06:04:57.643Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "2781495ae1",
@@ -13,9 +13,9 @@
       "n": 314
     },
     "videos/kft/index.json": {
-      "v": "a25dcd63fd",
-      "bytes": 240576,
-      "n": 1153
+      "v": "2c326665a4",
+      "bytes": 240753,
+      "n": 1154
     },
     "videos/kft/playlists.json": {
       "v": "beacdc4dcd",
@@ -23,9 +23,9 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "2abf7c0628",
-      "bytes": 41973,
-      "n": 55
+      "v": "a880a3ca63",
+      "bytes": 42139,
+      "n": 56
     },
     "videos/official/index.json": {
       "v": "c5dd018c38",
@@ -63,17 +63,17 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "c49dde11b4",
-      "bytes": 26662,
+      "v": "7b69d5d5b3",
+      "bytes": 26690,
       "n": 133
     },
     "search.json": {
-      "v": "430d1d9841",
-      "bytes": 812483,
-      "n": 7387
+      "v": "309b12ce3b",
+      "bytes": 812580,
+      "n": 7388
     },
     "coverage.json": {
-      "v": "67c3f9853e",
+      "v": "1fb447ba94",
       "bytes": 952,
       "n": 3326
     }
@@ -81,8 +81,8 @@
   "counts": {
     "uoc": 307,
     "collection": 314,
-    "kft": 1153,
-    "kftShorts": 23,
+    "kft": 1154,
+    "kftShorts": 24,
     "official": 2222,
     "other": 1,
     "archive": 3326,
@@ -376,6 +376,26 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "zIhRXVwQsiE",
+        "title": "Urgency of Change - The Krishnamurti Podcast - Ep. 307 - Krishnamurti on Logic & Reason",
+        "date": "2026-12-03",
+        "thumbnail": "https://i.ytimg.com/vi/zIhRXVwQsiE/mqdefault.jpg",
+        "kind": "extract",
+        "format": "extract",
+        "short": false,
+        "channel": "kft"
+      },
+      {
+        "id": "pTMFh4S0a48",
+        "title": "Only in relationship do you see what you are",
+        "date": "2026-12-02",
+        "thumbnail": "https://i.ytimg.com/vi/pTMFh4S0a48/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
+      {
         "id": "IEmDmaeslso",
         "title": "Out of learning comes order",
         "date": "2026-12-01",
@@ -446,16 +466,6 @@
         "channel": "kft"
       },
       {
-        "id": "zIhRXVwQsiE",
-        "title": "Urgency of Change - The Krishnamurti Podcast - Ep. 307 - Krishnamurti on Logic & Reason",
-        "date": "2026-11-27",
-        "thumbnail": "https://i.ytimg.com/vi/zIhRXVwQsiE/mqdefault.jpg",
-        "kind": "extract",
-        "format": "extract",
-        "short": false,
-        "channel": "kft"
-      },
-      {
         "id": "hrshEhOZiDE",
         "title": "What is sleep?",
         "date": "2026-11-27",
@@ -463,16 +473,6 @@
         "kind": "extract",
         "format": "extract",
         "short": false,
-        "channel": "kft"
-      },
-      {
-        "id": "xZf5JA-qEaE",
-        "title": "The importance given to the individual",
-        "date": "2026-11-26",
-        "thumbnail": "https://i.ytimg.com/vi/xZf5JA-qEaE/mqdefault.jpg",
-        "kind": "short",
-        "format": "extract",
-        "short": true,
         "channel": "kft"
       }
     ],
