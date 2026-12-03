@@ -23,6 +23,26 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }      # full history, so the first run can seed state from the last main commit that had it
+      - name: Restore feed state from the feed-data branch
+        id: state
+        run: |
+          if git ls-remote --exit-code --heads origin feed-data >/dev/null; then
+            git fetch --depth=1 origin feed-data
+            git worktree add --detach _state FETCH_HEAD
+            rm -rf data/library public/data
+            mkdir -p data public
+            cp -a _state/data/library data/library
+            cp -a _state/public/data public/data
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            # First run: feed-data does not exist yet. Seed from the last main commit that still had the data folders.
+            if [ ! -d data/library ]; then
+              DEL=$(git log -1 --format=%H --diff-filter=D -- data/library)
+              if [ -n "$DEL" ]; then git checkout "$DEL^" -- data/library public/data; fi
+            fi
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
       - run: npm ci --no-audit --no-fund      # sharp (image resizing) only
@@ -41,12 +61,23 @@ jobs:
         run: node scripts/build-daily.mjs
         env:
           DAILY_SOURCE_URL: ${{ vars.DAILY_SOURCE_URL }}
-      - name: Commit data if changed
-        if: github.event_name != 'push'   # do not add a bot commit on top of every push
+      - name: Save feed state to the feed-data branch (never to main)
+        if: github.event_name != 'push'   # as before: no state commit on code pushes
+        env: { STATE_EXISTS: "${{ steps.state.outputs.exists }}" }
         run: |
+          if [ "$STATE_EXISTS" = "true" ]; then
+            git -C _state checkout -B feed-data
+          else
+            git worktree add --orphan -b feed-data _state
+          fi
+          rm -rf _state/data/library _state/public/data
+          mkdir -p _state/data _state/public
+          cp -a data/library _state/data/library
+          cp -a public/data _state/public/data
+          cd _state
           git config user.name "kft-feed-bot"; git config user.email "actions@users.noreply.github.com"
-          git add public/data data/library
-          git diff --cached --quiet || (git commit -m "Refresh data files" && git push)
+          git add -A data public
+          git diff --cached --quiet || (git commit -m "Refresh data files" && git push origin HEAD:refs/heads/feed-data)
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: public }
