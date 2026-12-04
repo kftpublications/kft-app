@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-03T06:04:57.643Z",
+  "generatedAt": "2026-12-04T04:59:22.701Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "2781495ae1",
@@ -13,9 +13,9 @@
       "n": 314
     },
     "videos/kft/index.json": {
-      "v": "2c326665a4",
-      "bytes": 240753,
-      "n": 1154
+      "v": "0d8365e0a3",
+      "bytes": 240929,
+      "n": 1155
     },
     "videos/kft/playlists.json": {
       "v": "beacdc4dcd",
@@ -23,14 +23,14 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "a880a3ca63",
-      "bytes": 42139,
-      "n": 56
+      "v": "b50ca9bab4",
+      "bytes": 42320,
+      "n": 57
     },
     "videos/official/index.json": {
-      "v": "c5dd018c38",
-      "bytes": 487241,
-      "n": 2222
+      "v": "0372027da1",
+      "bytes": 487395,
+      "n": 2223
     },
     "videos/official/playlists.json": {
       "v": "87b0b3d58b",
@@ -38,9 +38,9 @@
       "n": 12
     },
     "videos/official/descriptions.json": {
-      "v": "f3718d88ce",
-      "bytes": 89072,
-      "n": 134
+      "v": "42713a5af0",
+      "bytes": 89253,
+      "n": 135
     },
     "videos/other/index.json": {
       "v": "b1b4246ede",
@@ -63,17 +63,17 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "7b69d5d5b3",
-      "bytes": 26690,
+      "v": "3bdf38d892",
+      "bytes": 26746,
       "n": 133
     },
     "search.json": {
-      "v": "309b12ce3b",
-      "bytes": 812580,
-      "n": 7388
+      "v": "0b50295195",
+      "bytes": 812755,
+      "n": 7390
     },
     "coverage.json": {
-      "v": "1fb447ba94",
+      "v": "4e6aa8c02e",
       "bytes": 952,
       "n": 3326
     }
@@ -81,9 +81,9 @@
   "counts": {
     "uoc": 307,
     "collection": 314,
-    "kft": 1154,
-    "kftShorts": 24,
-    "official": 2222,
+    "kft": 1155,
+    "kftShorts": 25,
+    "official": 2223,
     "other": 1,
     "archive": 3326,
     "archiveWithVideo": 3326,
@@ -376,6 +376,16 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "KuHX5XY1e60",
+        "title": "Have religious books become your authority?",
+        "date": "2026-12-03",
+        "thumbnail": "https://i.ytimg.com/vi/KuHX5XY1e60/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
+      {
         "id": "zIhRXVwQsiE",
         "title": "Urgency of Change - The Krishnamurti Podcast - Ep. 307 - Krishnamurti on Logic & Reason",
         "date": "2026-12-03",
@@ -464,19 +474,19 @@
         "format": "extract",
         "short": false,
         "channel": "kft"
-      },
-      {
-        "id": "hrshEhOZiDE",
-        "title": "What is sleep?",
-        "date": "2026-11-27",
-        "thumbnail": "https://i.ytimg.com/vi/hrshEhOZiDE/mqdefault.jpg",
-        "kind": "extract",
-        "format": "extract",
-        "short": false,
-        "channel": "kft"
       }
     ],
     "officialChannel": [
+      {
+        "id": "02RYL7nKdZc",
+        "title": "Ideologies separate",
+        "date": "2026-12-03",
+        "thumbnail": "https://i.ytimg.com/vi/02RYL7nKdZc/mqdefault.jpg",
+        "kind": "extract",
+        "format": "extract",
+        "short": false,
+        "channel": "official"
+      },
       {
         "id": "rjs11Tqxwuw",
         "title": "J. Krishnamurti - Rome 1968 - Public Talk 3 - The foundation of order, freedom, virtue...",
@@ -564,16 +574,6 @@
         "thumbnail": "https://i.ytimg.com/vi/Sc-7Dixd2bU/mqdefault.jpg",
         "kind": "full",
         "format": "audio",
-        "short": false,
-        "channel": "official"
-      },
-      {
-        "id": "s3R5gc5hvMs",
-        "title": "We are being carefully conditioned",
-        "date": "2026-11-02",
-        "thumbnail": "https://i.ytimg.com/vi/s3R5gc5hvMs/mqdefault.jpg",
-        "kind": "extract",
-        "format": "extract",
         "short": false,
         "channel": "official"
       }
