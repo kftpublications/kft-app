@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-04T04:59:22.701Z",
+  "generatedAt": "2026-12-05T04:50:44.853Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "2781495ae1",
@@ -13,9 +13,9 @@
       "n": 314
     },
     "videos/kft/index.json": {
-      "v": "0d8365e0a3",
-      "bytes": 240929,
-      "n": 1155
+      "v": "8f20ada3ac",
+      "bytes": 241084,
+      "n": 1156
     },
     "videos/kft/playlists.json": {
       "v": "beacdc4dcd",
@@ -23,9 +23,9 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "b50ca9bab4",
-      "bytes": 42320,
-      "n": 57
+      "v": "4ec91f17b0",
+      "bytes": 42467,
+      "n": 58
     },
     "videos/official/index.json": {
       "v": "0372027da1",
@@ -63,17 +63,17 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "3bdf38d892",
-      "bytes": 26746,
+      "v": "885b1a4ee8",
+      "bytes": 26774,
       "n": 133
     },
     "search.json": {
-      "v": "0b50295195",
-      "bytes": 812755,
-      "n": 7390
+      "v": "86d13c9685",
+      "bytes": 812830,
+      "n": 7391
     },
     "coverage.json": {
-      "v": "4e6aa8c02e",
+      "v": "d916e7ab98",
       "bytes": 952,
       "n": 3326
     }
@@ -81,7 +81,7 @@
   "counts": {
     "uoc": 307,
     "collection": 314,
-    "kft": 1155,
+    "kft": 1156,
     "kftShorts": 25,
     "official": 2223,
     "other": 1,
@@ -376,6 +376,16 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "18pdazsyJIo",
+        "title": "How is fear created?",
+        "date": "2026-12-04",
+        "thumbnail": "https://i.ytimg.com/vi/18pdazsyJIo/mqdefault.jpg",
+        "kind": "extract",
+        "format": "extract",
+        "short": false,
+        "channel": "kft"
+      },
+      {
         "id": "KuHX5XY1e60",
         "title": "Have religious books become your authority?",
         "date": "2026-12-03",
@@ -460,16 +470,6 @@
         "title": "Urgency of Change - The Krishnamurti Podcast - Ep. 309 - Krishnamurti on Inertia & Laziness",
         "date": "2026-11-27",
         "thumbnail": "https://i.ytimg.com/vi/zLsUagi9x4Q/mqdefault.jpg",
-        "kind": "extract",
-        "format": "extract",
-        "short": false,
-        "channel": "kft"
-      },
-      {
-        "id": "q6MFFszDNxM",
-        "title": "Urgency of Change - The Krishnamurti Podcast - Ep. 308 - Krishnamurti on The Unknown",
-        "date": "2026-11-27",
-        "thumbnail": "https://i.ytimg.com/vi/q6MFFszDNxM/mqdefault.jpg",
         "kind": "extract",
         "format": "extract",
         "short": false,
