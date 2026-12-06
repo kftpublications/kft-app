@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-05T04:50:44.853Z",
+  "generatedAt": "2026-12-06T04:53:16.088Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "2781495ae1",
@@ -8,14 +8,14 @@
       "n": 307
     },
     "podcasts/collection.json": {
-      "v": "7bfa050aca",
-      "bytes": 948216,
-      "n": 314
+      "v": "5924413f84",
+      "bytes": 951105,
+      "n": 315
     },
     "videos/kft/index.json": {
-      "v": "8f20ada3ac",
-      "bytes": 241084,
-      "n": 1156
+      "v": "9e3483f789",
+      "bytes": 241236,
+      "n": 1157
     },
     "videos/kft/playlists.json": {
       "v": "beacdc4dcd",
@@ -23,9 +23,9 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "4ec91f17b0",
-      "bytes": 42467,
-      "n": 58
+      "v": "fa4e690492",
+      "bytes": 42614,
+      "n": 59
     },
     "videos/official/index.json": {
       "v": "0372027da1",
@@ -63,26 +63,26 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "885b1a4ee8",
-      "bytes": 26774,
+      "v": "7e71d80599",
+      "bytes": 26802,
       "n": 133
     },
     "search.json": {
-      "v": "86d13c9685",
-      "bytes": 812830,
-      "n": 7391
+      "v": "e20d40648d",
+      "bytes": 813116,
+      "n": 7394
     },
     "coverage.json": {
-      "v": "d916e7ab98",
+      "v": "413f12810c",
       "bytes": 952,
       "n": 3326
     }
   },
   "counts": {
     "uoc": 307,
-    "collection": 314,
-    "kft": 1156,
-    "kftShorts": 25,
+    "collection": 315,
+    "kft": 1157,
+    "kftShorts": 26,
     "official": 2223,
     "other": 1,
     "archive": 3326,
@@ -221,6 +221,21 @@
       "image": "https://pbcdn1.podbean.com/imglogo/image-logo/22322522/The_Krishnamurti_Collection_-_Smallbqqkw.jpg",
       "episodes": [
         {
+          "key": "c315",
+          "id": "krishnamurticollection.podbean.com/fa77ae6a-aa01-3960-a778-4d102fdd4b81",
+          "number": 315,
+          "title": "315 • New York 1982 (1/1) • Interview by Lex Hixon: Conditioning and the Activities of the Self",
+          "date": "2026-12-05T06:00:00.000Z",
+          "durationSec": 2845,
+          "audioUrl": "https://mcdn.podbean.com/mf/web/cytyk72354udbnkh/0315_9KC3_NY82ILH_-_New_York_1982_-_Conditioning_and_the_activities_of_the_self_Krishnamurti_interviewed_by_Lex_Hixonbgapu.mp3",
+          "link": "https://krishnamurticollection.podbean.com/e/315-%e2%80%a2-new-york-1982-11-%e2%80%a2-interview-by-lex-hixon-conditioning-and-the-activities-of-the-self/",
+          "description": "Krishnamurti: Interview by Lex Hixon\n\nNew York 1982\n\n1/1: Conditioning and the Activities of the Self\n\nQ: What is it to inquire?\n\nYou have to be sensitive to what is happening in the world, not take sides.\n\nQ: Does it take courage to look clearly at conditioning?\n\nWhy have human…",
+          "series": "New York 1982",
+          "seriesId": "new-york-1982-315",
+          "part": 1,
+          "parts": 1
+        },
+        {
           "key": "c314",
           "id": "krishnamurticollection.podbean.com/d831cb2b-6814-3822-91cc-b091d2974c9c",
           "number": 314,
@@ -354,27 +369,22 @@
           "seriesId": "brockwood-park-1969-301",
           "part": 6,
           "parts": 6
-        },
-        {
-          "key": "c305",
-          "id": "krishnamurticollection.podbean.com/713d35fa-e97f-3da4-94b8-7730c3ff837f",
-          "number": 305,
-          "title": "305 • Brockwood Park 1969 (5/6) • Talk 3: Knowing What Love Is",
-          "date": "2026-11-21T06:00:00.000Z",
-          "durationSec": 4283,
-          "audioUrl": "https://mcdn.podbean.com/mf/web/ihacwzs2nk9e7gvg/0305_8DNT_690913_J_Krishnamurti_BR69T38gl3x.mp3",
-          "link": "https://krishnamurticollection.podbean.com/e/305-%e2%80%a2-brockwood-park-1969-56-%e2%80%a2-talk-3-knowing-what-love-is/",
-          "description": "Krishnamurti: Understanding Ourselves\n\nBrockwood Park 1969, Public Meetings\n\n5/6: Knowing What Love Is\n\nMost of us are seeking some kind of deep significance or meaning to life.\n\nHonesty is to see exactly ‘what is’ without any distortion outwardly and inwardly.\n\nLove is not…",
-          "series": "Brockwood Park 1969",
-          "seriesId": "brockwood-park-1969-301",
-          "part": 5,
-          "parts": 6
         }
       ]
     }
   },
   "videos": {
     "kftChannel": [
+      {
+        "id": "2tOBoLhGGmQ",
+        "title": "Control vs watching",
+        "date": "2026-12-05",
+        "thumbnail": "https://i.ytimg.com/vi/2tOBoLhGGmQ/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
       {
         "id": "18pdazsyJIo",
         "title": "How is fear created?",
@@ -460,16 +470,6 @@
         "title": "Urgency of Change - The Krishnamurti Podcast - Ep. 310 - Krishnamurti on The Conditioned Mind",
         "date": "2026-11-27",
         "thumbnail": "https://i.ytimg.com/vi/My1eisRaHHM/mqdefault.jpg",
-        "kind": "extract",
-        "format": "extract",
-        "short": false,
-        "channel": "kft"
-      },
-      {
-        "id": "zLsUagi9x4Q",
-        "title": "Urgency of Change - The Krishnamurti Podcast - Ep. 309 - Krishnamurti on Inertia & Laziness",
-        "date": "2026-11-27",
-        "thumbnail": "https://i.ytimg.com/vi/zLsUagi9x4Q/mqdefault.jpg",
         "kind": "extract",
         "format": "extract",
         "short": false,
