@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-06T04:53:16.088Z",
+  "generatedAt": "2026-12-07T05:03:27.715Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "2781495ae1",
@@ -13,9 +13,9 @@
       "n": 315
     },
     "videos/kft/index.json": {
-      "v": "9e3483f789",
-      "bytes": 241236,
-      "n": 1157
+      "v": "5f6d2b119c",
+      "bytes": 241393,
+      "n": 1158
     },
     "videos/kft/playlists.json": {
       "v": "beacdc4dcd",
@@ -23,9 +23,9 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "fa4e690492",
-      "bytes": 42614,
-      "n": 59
+      "v": "d5c012cb83",
+      "bytes": 42754,
+      "n": 60
     },
     "videos/official/index.json": {
       "v": "0372027da1",
@@ -63,25 +63,25 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "7e71d80599",
-      "bytes": 26802,
+      "v": "543dfa6052",
+      "bytes": 26830,
       "n": 133
     },
     "search.json": {
-      "v": "e20d40648d",
-      "bytes": 813116,
-      "n": 7394
+      "v": "5b6c84800e",
+      "bytes": 813192,
+      "n": 7395
     },
     "coverage.json": {
-      "v": "413f12810c",
-      "bytes": 952,
+      "v": "00000d8a72",
+      "bytes": 953,
       "n": 3326
     }
   },
   "counts": {
     "uoc": 307,
     "collection": 315,
-    "kft": 1157,
+    "kft": 1158,
     "kftShorts": 26,
     "official": 2223,
     "other": 1,
@@ -376,6 +376,16 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "8U2LKHM4UIY",
+        "title": "Chastity is essential",
+        "date": "2026-12-06",
+        "thumbnail": "https://i.ytimg.com/vi/8U2LKHM4UIY/mqdefault.jpg",
+        "kind": "extract",
+        "format": "extract",
+        "short": false,
+        "channel": "kft"
+      },
+      {
         "id": "2tOBoLhGGmQ",
         "title": "Control vs watching",
         "date": "2026-12-05",
@@ -463,16 +473,6 @@
         "kind": "short",
         "format": "extract",
         "short": true,
-        "channel": "kft"
-      },
-      {
-        "id": "My1eisRaHHM",
-        "title": "Urgency of Change - The Krishnamurti Podcast - Ep. 310 - Krishnamurti on The Conditioned Mind",
-        "date": "2026-11-27",
-        "thumbnail": "https://i.ytimg.com/vi/My1eisRaHHM/mqdefault.jpg",
-        "kind": "extract",
-        "format": "extract",
-        "short": false,
         "channel": "kft"
       }
     ],
