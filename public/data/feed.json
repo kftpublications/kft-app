@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-08T04:55:15.878Z",
+  "generatedAt": "2026-12-09T17:31:44.556Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "2781495ae1",
@@ -13,9 +13,9 @@
       "n": 315
     },
     "videos/kft/index.json": {
-      "v": "3397343aa5",
-      "bytes": 241543,
-      "n": 1159
+      "v": "17b8c33c16",
+      "bytes": 241692,
+      "n": 1160
     },
     "videos/kft/playlists.json": {
       "v": "beacdc4dcd",
@@ -23,14 +23,14 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "356239928c",
-      "bytes": 42937,
-      "n": 61
+      "v": "f06704825c",
+      "bytes": 43076,
+      "n": 62
     },
     "videos/official/index.json": {
-      "v": "0372027da1",
-      "bytes": 487395,
-      "n": 2223
+      "v": "7c669e3ea5",
+      "bytes": 487616,
+      "n": 2224
     },
     "videos/official/playlists.json": {
       "v": "87b0b3d58b",
@@ -38,9 +38,9 @@
       "n": 12
     },
     "videos/official/descriptions.json": {
-      "v": "42713a5af0",
-      "bytes": 89253,
-      "n": 135
+      "v": "691c5c5c31",
+      "bytes": 89790,
+      "n": 136
     },
     "videos/other/index.json": {
       "v": "b1b4246ede",
@@ -63,17 +63,17 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "b6df292174",
-      "bytes": 26858,
+      "v": "82772a029b",
+      "bytes": 26886,
       "n": 133
     },
     "search.json": {
-      "v": "f547f6b9df",
-      "bytes": 813262,
-      "n": 7396
+      "v": "cd400cbb43",
+      "bytes": 813491,
+      "n": 7398
     },
     "coverage.json": {
-      "v": "d942079213",
+      "v": "808dfae15a",
       "bytes": 953,
       "n": 3326
     }
@@ -81,9 +81,9 @@
   "counts": {
     "uoc": 307,
     "collection": 315,
-    "kft": 1159,
-    "kftShorts": 27,
-    "official": 2223,
+    "kft": 1160,
+    "kftShorts": 28,
+    "official": 2224,
     "other": 1,
     "archive": 3326,
     "archiveWithVideo": 3326,
@@ -376,6 +376,16 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "woFQf8K26VI",
+        "title": "You are the past",
+        "date": "2026-12-08",
+        "thumbnail": "https://i.ytimg.com/vi/woFQf8K26VI/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
+      {
         "id": "qiVcg2tA6SY",
         "title": "All humans suffer",
         "date": "2026-12-07",
@@ -464,19 +474,19 @@
         "format": "extract",
         "short": true,
         "channel": "kft"
-      },
-      {
-        "id": "ND5G3Fc_VQM",
-        "title": "Ending problems",
-        "date": "2026-11-29",
-        "thumbnail": "https://i.ytimg.com/vi/ND5G3Fc_VQM/mqdefault.jpg",
-        "kind": "extract",
-        "format": "extract",
-        "short": false,
-        "channel": "kft"
       }
     ],
     "officialChannel": [
+      {
+        "id": "6HB2CL-f18w",
+        "title": "J. Krishnamurti - Rishi Valley 1966 - School Talk (Students) 1 - Another form of learning",
+        "date": "2026-12-08",
+        "thumbnail": "https://i.ytimg.com/vi/6HB2CL-f18w/mqdefault.jpg",
+        "kind": "full",
+        "format": "audio",
+        "short": false,
+        "channel": "official"
+      },
       {
         "id": "02RYL7nKdZc",
         "title": "Ideologies separate",
@@ -564,16 +574,6 @@
         "thumbnail": "https://i.ytimg.com/vi/NUaTzC7s3Sc/mqdefault.jpg",
         "kind": "extract",
         "format": "extract",
-        "short": false,
-        "channel": "official"
-      },
-      {
-        "id": "Sc-7Dixd2bU",
-        "title": "J. Krishnamurti - Paris 1965 - Public Talk 5 - The root of contradiction is the division...",
-        "date": "2026-11-03",
-        "thumbnail": "https://i.ytimg.com/vi/Sc-7Dixd2bU/mqdefault.jpg",
-        "kind": "full",
-        "format": "audio",
         "short": false,
         "channel": "official"
       }
