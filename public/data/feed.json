@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-09T17:31:44.556Z",
+  "generatedAt": "2026-12-10T19:04:40.044Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "2781495ae1",
@@ -13,9 +13,9 @@
       "n": 315
     },
     "videos/kft/index.json": {
-      "v": "17b8c33c16",
-      "bytes": 241692,
-      "n": 1160
+      "v": "062e28d932",
+      "bytes": 241855,
+      "n": 1161
     },
     "videos/kft/playlists.json": {
       "v": "beacdc4dcd",
@@ -23,9 +23,9 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "f06704825c",
-      "bytes": 43076,
-      "n": 62
+      "v": "4e3a8ee27d",
+      "bytes": 43223,
+      "n": 63
     },
     "videos/official/index.json": {
       "v": "7c669e3ea5",
@@ -63,17 +63,17 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "82772a029b",
-      "bytes": 26886,
+      "v": "705c2e9cc9",
+      "bytes": 26914,
       "n": 133
     },
     "search.json": {
-      "v": "cd400cbb43",
-      "bytes": 813491,
-      "n": 7398
+      "v": "f405b63fb1",
+      "bytes": 813574,
+      "n": 7399
     },
     "coverage.json": {
-      "v": "808dfae15a",
+      "v": "e012282193",
       "bytes": 953,
       "n": 3326
     }
@@ -81,8 +81,8 @@
   "counts": {
     "uoc": 307,
     "collection": 315,
-    "kft": 1160,
-    "kftShorts": 28,
+    "kft": 1161,
+    "kftShorts": 29,
     "official": 2224,
     "other": 1,
     "archive": 3326,
@@ -376,6 +376,16 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "NWUZHWvMaTg",
+        "title": "A different kind of discipline",
+        "date": "2026-12-09",
+        "thumbnail": "https://i.ytimg.com/vi/NWUZHWvMaTg/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
+      {
         "id": "woFQf8K26VI",
         "title": "You are the past",
         "date": "2026-12-08",
@@ -460,16 +470,6 @@
         "title": "Out of learning comes order",
         "date": "2026-12-01",
         "thumbnail": "https://i.ytimg.com/vi/IEmDmaeslso/mqdefault.jpg",
-        "kind": "short",
-        "format": "extract",
-        "short": true,
-        "channel": "kft"
-      },
-      {
-        "id": "r_3Ghy3Jqt0",
-        "title": "Do not become good - be good",
-        "date": "2026-11-30",
-        "thumbnail": "https://i.ytimg.com/vi/r_3Ghy3Jqt0/mqdefault.jpg",
         "kind": "short",
         "format": "extract",
         "short": true,
