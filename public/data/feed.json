@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-10T19:04:40.044Z",
+  "generatedAt": "2026-12-11T20:19:16.333Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "2781495ae1",
@@ -13,9 +13,9 @@
       "n": 315
     },
     "videos/kft/index.json": {
-      "v": "062e28d932",
-      "bytes": 241855,
-      "n": 1161
+      "v": "e2b2b59fe5",
+      "bytes": 242190,
+      "n": 1163
     },
     "videos/kft/playlists.json": {
       "v": "beacdc4dcd",
@@ -23,9 +23,9 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "4e3a8ee27d",
-      "bytes": 43223,
-      "n": 63
+      "v": "7070a14adf",
+      "bytes": 43512,
+      "n": 65
     },
     "videos/official/index.json": {
       "v": "7c669e3ea5",
@@ -63,17 +63,17 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "705c2e9cc9",
-      "bytes": 26914,
+      "v": "f3453bdd6d",
+      "bytes": 26970,
       "n": 133
     },
     "search.json": {
-      "v": "f405b63fb1",
-      "bytes": 813574,
-      "n": 7399
+      "v": "c4fc42759e",
+      "bytes": 813749,
+      "n": 7401
     },
     "coverage.json": {
-      "v": "e012282193",
+      "v": "db31052ba1",
       "bytes": 953,
       "n": 3326
     }
@@ -81,8 +81,8 @@
   "counts": {
     "uoc": 307,
     "collection": 315,
-    "kft": 1161,
-    "kftShorts": 29,
+    "kft": 1163,
+    "kftShorts": 30,
     "official": 2224,
     "other": 1,
     "archive": 3326,
@@ -376,6 +376,26 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "Md3xVvxqjpY",
+        "title": "We have two choices remaining",
+        "date": "2026-12-11",
+        "thumbnail": "https://i.ytimg.com/vi/Md3xVvxqjpY/mqdefault.jpg",
+        "kind": "extract",
+        "format": "extract",
+        "short": false,
+        "channel": "kft"
+      },
+      {
+        "id": "C6PobSF1Co0",
+        "title": "Is there an action not born of desire?",
+        "date": "2026-12-10",
+        "thumbnail": "https://i.ytimg.com/vi/C6PobSF1Co0/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
+      {
         "id": "NWUZHWvMaTg",
         "title": "A different kind of discipline",
         "date": "2026-12-09",
@@ -453,26 +473,6 @@
         "kind": "extract",
         "format": "extract",
         "short": false,
-        "channel": "kft"
-      },
-      {
-        "id": "pTMFh4S0a48",
-        "title": "Only in relationship do you see what you are",
-        "date": "2026-12-02",
-        "thumbnail": "https://i.ytimg.com/vi/pTMFh4S0a48/mqdefault.jpg",
-        "kind": "short",
-        "format": "extract",
-        "short": true,
-        "channel": "kft"
-      },
-      {
-        "id": "IEmDmaeslso",
-        "title": "Out of learning comes order",
-        "date": "2026-12-01",
-        "thumbnail": "https://i.ytimg.com/vi/IEmDmaeslso/mqdefault.jpg",
-        "kind": "short",
-        "format": "extract",
-        "short": true,
         "channel": "kft"
       }
     ],
