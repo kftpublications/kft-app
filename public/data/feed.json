@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-11T20:19:16.333Z",
+  "generatedAt": "2026-12-12T19:07:20.382Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "2781495ae1",
@@ -8,14 +8,14 @@
       "n": 307
     },
     "podcasts/collection.json": {
-      "v": "5924413f84",
-      "bytes": 951105,
-      "n": 315
+      "v": "26cf1c265c",
+      "bytes": 962478,
+      "n": 319
     },
     "videos/kft/index.json": {
-      "v": "e2b2b59fe5",
-      "bytes": 242190,
-      "n": 1163
+      "v": "75f7dd52fa",
+      "bytes": 242351,
+      "n": 1164
     },
     "videos/kft/playlists.json": {
       "v": "beacdc4dcd",
@@ -23,14 +23,14 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "7070a14adf",
-      "bytes": 43512,
-      "n": 65
+      "v": "e90c893637",
+      "bytes": 43687,
+      "n": 66
     },
     "videos/official/index.json": {
-      "v": "7c669e3ea5",
-      "bytes": 487616,
-      "n": 2224
+      "v": "600da21b83",
+      "bytes": 487784,
+      "n": 2225
     },
     "videos/official/playlists.json": {
       "v": "87b0b3d58b",
@@ -38,9 +38,9 @@
       "n": 12
     },
     "videos/official/descriptions.json": {
-      "v": "691c5c5c31",
-      "bytes": 89790,
-      "n": 136
+      "v": "de70c961da",
+      "bytes": 89964,
+      "n": 137
     },
     "videos/other/index.json": {
       "v": "b1b4246ede",
@@ -63,31 +63,31 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "f3453bdd6d",
-      "bytes": 26970,
-      "n": 133
+      "v": "555ead2edf",
+      "bytes": 27153,
+      "n": 134
     },
     "search.json": {
-      "v": "c4fc42759e",
-      "bytes": 813749,
-      "n": 7401
+      "v": "17e7cb01ee",
+      "bytes": 814359,
+      "n": 7408
     },
     "coverage.json": {
-      "v": "db31052ba1",
+      "v": "6067a4333a",
       "bytes": 953,
       "n": 3326
     }
   },
   "counts": {
     "uoc": 307,
-    "collection": 315,
-    "kft": 1163,
-    "kftShorts": 30,
-    "official": 2224,
+    "collection": 319,
+    "kft": 1164,
+    "kftShorts": 31,
+    "official": 2225,
     "other": 1,
     "archive": 3326,
     "archiveWithVideo": 3326,
-    "matches": 133
+    "matches": 134
   },
   "podcasts": {
     "urgencyOfChange": {
@@ -221,6 +221,66 @@
       "image": "https://pbcdn1.podbean.com/imglogo/image-logo/22322522/The_Krishnamurti_Collection_-_Smallbqqkw.jpg",
       "episodes": [
         {
+          "key": "c319",
+          "id": "krishnamurticollection.podbean.com/556a2f18-a64f-3b7a-b5ae-b287c033a14f",
+          "number": 319,
+          "title": "319 • Ojai 1975 (4/4) • Talk 4: Religion, Authority and Meditation",
+          "date": "2026-12-12T06:05:00.000Z",
+          "durationSec": 3936,
+          "audioUrl": "https://mcdn.podbean.com/mf/web/dh7i34ctfctpgv49/0319_5SMD_05_OJ75T4_-_Ojai_1975_-_Public_Talk_4_-_Religion_authority_and_meditation8puoe.mp3",
+          "link": "https://krishnamurticollection.podbean.com/e/319-%e2%80%a2-ojai-1975-44-%e2%80%a2-talk-4-religion-authority-and-meditation/",
+          "description": "Krishnamurti: Freedom from Authority Is Necessary to Find Truth\n\nOjai 1975, Public Meetings\n\n4/4: Religion, Authority and Meditation\n\nIs there something that is sacred, not put together by thought?\n\nAuthority in so-called spiritual matters is non-spiritual.\n\nThere must be…",
+          "series": "Ojai 1975",
+          "seriesId": "ojai-1975-316",
+          "part": 4,
+          "parts": 4
+        },
+        {
+          "key": "c318",
+          "id": "krishnamurticollection.podbean.com/f216a863-237c-3276-9da6-6f9154122234",
+          "number": 318,
+          "title": "318 • Ojai 1975 (3/4) • Talk 3: Time, Suffering and Death",
+          "date": "2026-12-12T06:03:00.000Z",
+          "durationSec": 4598,
+          "audioUrl": "https://mcdn.podbean.com/mf/web/k9qmxuuvcy5ri2iw/0318_4KC2_04_OJ75T3_-_Ojai_1975_-_Public_Talk_3_-_Time_suffering_and_death7ywgq.mp3",
+          "link": "https://krishnamurticollection.podbean.com/e/318-%e2%80%a2-ojai-1975-34-%e2%80%a2-talk-3-time-suffering-and-death/",
+          "description": "Krishnamurti: Freedom from Authority Is Necessary to Find Truth\n\nOjai 1975, Public Meetings\n\n3/4: Time, Suffering and Death\n\nCan time ever end, or is it something that is a continuous movement?\n\nIs there a psychological tomorrow?\n\nThought cannot think about truth.\n\nCan the mind…",
+          "series": "Ojai 1975",
+          "seriesId": "ojai-1975-316",
+          "part": 3,
+          "parts": 4
+        },
+        {
+          "key": "c317",
+          "id": "krishnamurticollection.podbean.com/79b9ab71-1c34-3f26-9641-5553080d3e88",
+          "number": 317,
+          "title": "317 • Ojai 1975 (2/4) • Talk 2: Conflict, Ideologies, Fear and Pleasure",
+          "date": "2026-12-12T06:01:00.000Z",
+          "durationSec": 4480,
+          "audioUrl": "https://mcdn.podbean.com/mf/web/qfvxuipkv8d52kxz/0317_2KC1_02_OJ75T2_-_Ojai_1975_-_Public_Talk_2_-_Conflict_ideologies_fear_and_pleasure851k2.mp3",
+          "link": "https://krishnamurticollection.podbean.com/e/317-%e2%80%a2-ojai-1975-24-%e2%80%a2-talk-2-conflict-ideologies-fear-and-pleasure/",
+          "description": "Krishnamurti: Freedom from Authority Is Necessary to Find Truth\n\nOjai 1975, Public Meetings\n\n2/4: Conflict, Ideologies, Fear and Pleasure\n\nIs it possible to transform ‘what is’ without ideals?\n\nIs there a way of living in which conflict doesn’t exist?\n\nWhat is thinking? What…",
+          "series": "Ojai 1975",
+          "seriesId": "ojai-1975-316",
+          "part": 2,
+          "parts": 4
+        },
+        {
+          "key": "c316",
+          "id": "krishnamurticollection.podbean.com/2042c2cd-75d6-300b-8c0f-6b35e12acbd8",
+          "number": 316,
+          "title": "316 • Ojai 1975 (1/4) • Talk 1: A Direct Perception Not Related to Knowledge",
+          "date": "2026-12-12T06:00:00.000Z",
+          "durationSec": 4331,
+          "audioUrl": "https://mcdn.podbean.com/mf/web/5yibz43cvt242qc2/0316_1BPS_01_OJ75T1_-_Ojai_1975_-_Public_Talk_1_-_A_direct_perception_not_related_to_knowledge89nck.mp3",
+          "link": "https://krishnamurticollection.podbean.com/e/316-%e2%80%a2-ojai-1975-14-%e2%80%a2-talk-1-a-direct-perception-not-related-to-knowledge/",
+          "description": "Krishnamurti: Freedom from Authority Is Necessary to Find Truth\n\nOjai 1975, Public Meetings\n\n1/4: A Direct Perception Not Related to Knowledge\n\nHow do you observe the things you see around you?\n\nIs knowledge a means of transformation and change?\n\nIs there a direct perception…",
+          "series": "Ojai 1975",
+          "seriesId": "ojai-1975-316",
+          "part": 1,
+          "parts": 4
+        },
+        {
           "key": "c315",
           "id": "krishnamurticollection.podbean.com/fa77ae6a-aa01-3960-a778-4d102fdd4b81",
           "number": 315,
@@ -309,72 +369,22 @@
           "seriesId": "madras-1976-307",
           "part": 4,
           "parts": 8
-        },
-        {
-          "key": "c309",
-          "id": "krishnamurticollection.podbean.com/fba202bc-2252-309d-b689-8d552eeb4fa1",
-          "number": 309,
-          "title": "309 • Madras 1976 (3/8) • Discussion 1: The Observer Is the Past",
-          "date": "2026-11-28T06:02:00.000Z",
-          "durationSec": 5975,
-          "audioUrl": "https://mcdn.podbean.com/mf/web/hs3x3sibq3gmcjiy/0309_3KFT_03_MA76D1_-_Madras_Chennai_1976_-_Public_Discussion_1_-_The_observer_is_the_past874l6.mp3",
-          "link": "https://krishnamurticollection.podbean.com/e/309-%e2%80%a2-madras-1976-38-%e2%80%a2-discussion-1-the-observer-is-the-past/",
-          "description": "Krishnamurti: Truth Comes When There Is Total Order\n\nMadras 1976, Discussions\n\n3/8: The Observer Is the Past\n\nHow do you observe your anger?\n\nThe new can only occur when the past stops for a second.\n\nBecause the brain has found safety in the past, it holds on and so creates a…",
-          "series": "Madras 1976",
-          "seriesId": "madras-1976-307",
-          "part": 3,
-          "parts": 8
-        },
-        {
-          "key": "c308",
-          "id": "krishnamurticollection.podbean.com/6222e3ef-4b0a-3d90-9506-b36357b70cee",
-          "number": 308,
-          "title": "308 • Madras 1976 (2/8) • Talk 2: Looking into the Content of Consciousness",
-          "date": "2026-11-28T06:01:00.000Z",
-          "durationSec": 4373,
-          "audioUrl": "https://mcdn.podbean.com/mf/web/t8muq3qqqqhkxu9d/0308_2KC1_02_MA76T2_-_Madras_Chennai_1976_-_Public_Talk_2_-_Looking_into_the_content_of_consciousness9navz.mp3",
-          "link": "https://krishnamurticollection.podbean.com/e/308-%e2%80%a2-madras-1976-28-%e2%80%a2-talk-2-looking-into-the-content-of-consciousness/",
-          "description": "Krishnamurti: Truth Comes When There Is Total Order\n\nMadras 1976, Public Meetings\n\n2/8: Looking into the Content of Consciousness\n\nIf there is a motive, observation becomes distorted.\n\nWhy do we have so little space in consciousness, in ourselves?\n\nHow do you observe your…",
-          "series": "Madras 1976",
-          "seriesId": "madras-1976-307",
-          "part": 2,
-          "parts": 8
-        },
-        {
-          "key": "c307",
-          "id": "krishnamurticollection.podbean.com/38040c8c-2ee9-3722-ae41-af4d4c252e60",
-          "number": 307,
-          "title": "307 • Madras 1976 (1/8) • Talk 1: Relationship Without the Movement of Thought",
-          "date": "2026-11-28T06:00:00.000Z",
-          "durationSec": 4119,
-          "audioUrl": "https://mcdn.podbean.com/mf/web/wqxv4ixqnekrtp22/0307_1BPS_01_MA76T1_-_Madras_Chennai_1976_-_Public_Talk_1_-_Relationship_without_the_movement_of_thoughtalzql.mp3",
-          "link": "https://krishnamurticollection.podbean.com/e/307-%e2%80%a2-madras-1976-18-%e2%80%a2-talk-1-relationship-without-the-movement-of-thought/",
-          "description": "Krishnamurti: Truth Comes When There Is Total Order\n\nMadras 1976, Public Meetings\n\n1/8: Relationship Without the Movement of Thought\n\nCommunication implies sharing together.\n\nWhen there is radical transformation in each human being, there is a change in all human beings.…",
-          "series": "Madras 1976",
-          "seriesId": "madras-1976-307",
-          "part": 1,
-          "parts": 8
-        },
-        {
-          "key": "c306",
-          "id": "krishnamurticollection.podbean.com/ecfae76c-1e5b-3173-a690-3cec84d53b7f",
-          "number": 306,
-          "title": "306 • Brockwood Park 1969 (6/6) • Talk 4: Meditation Is the Beginning of Understanding Oneself",
-          "date": "2026-11-21T06:00:00.000Z",
-          "durationSec": 5129,
-          "audioUrl": "https://mcdn.podbean.com/mf/web/vmwmjxcwqc4883ej/0306_9KC3_690914_J_Krishnamurti_BR69T4bozmp.mp3",
-          "link": "https://krishnamurticollection.podbean.com/e/306-%e2%80%a2-brockwood-park-1969-66-%e2%80%a2-talk-4-meditation-is-the-beginning-of-understanding-oneself/",
-          "description": "Krishnamurti: Understanding Ourselves\n\nBrockwood Park 1969, Public Meetings\n\n6/6: Meditation Is the Beginning of Understanding Oneself\n\nMeditation and systems.\n\nOne can only observe when there is no image through which one is looking.\n\nWhen I look at myself, is the observer…",
-          "series": "Brockwood Park 1969",
-          "seriesId": "brockwood-park-1969-301",
-          "part": 6,
-          "parts": 6
         }
       ]
     }
   },
   "videos": {
     "kftChannel": [
+      {
+        "id": "v67VuuTNAdU",
+        "title": "Is there security in belief?",
+        "date": "2026-12-12",
+        "thumbnail": "https://i.ytimg.com/vi/v67VuuTNAdU/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
       {
         "id": "Md3xVvxqjpY",
         "title": "We have two choices remaining",
@@ -464,19 +474,19 @@
         "format": "extract",
         "short": true,
         "channel": "kft"
-      },
-      {
-        "id": "zIhRXVwQsiE",
-        "title": "Urgency of Change - The Krishnamurti Podcast - Ep. 307 - Krishnamurti on Logic & Reason",
-        "date": "2026-12-03",
-        "thumbnail": "https://i.ytimg.com/vi/zIhRXVwQsiE/mqdefault.jpg",
-        "kind": "extract",
-        "format": "extract",
-        "short": false,
-        "channel": "kft"
       }
     ],
     "officialChannel": [
+      {
+        "id": "CE8EFOz8usU",
+        "title": "Can our senses work harmoniously?",
+        "date": "2026-12-12",
+        "thumbnail": "https://i.ytimg.com/vi/CE8EFOz8usU/mqdefault.jpg",
+        "kind": "extract",
+        "format": "extract",
+        "short": false,
+        "channel": "official"
+      },
       {
         "id": "6HB2CL-f18w",
         "title": "J. Krishnamurti - Rishi Valley 1966 - School Talk (Students) 1 - Another form of learning",
@@ -564,16 +574,6 @@
         "thumbnail": "https://i.ytimg.com/vi/ocRWW0u_JWU/mqdefault.jpg",
         "kind": "full",
         "format": "audio",
-        "short": false,
-        "channel": "official"
-      },
-      {
-        "id": "NUaTzC7s3Sc",
-        "title": "The pursuit of non-fact",
-        "date": "2026-11-05",
-        "thumbnail": "https://i.ytimg.com/vi/NUaTzC7s3Sc/mqdefault.jpg",
-        "kind": "extract",
-        "format": "extract",
         "short": false,
         "channel": "official"
       }
