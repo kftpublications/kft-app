@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-12T19:07:20.382Z",
+  "generatedAt": "2026-12-13T18:42:43.707Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "2781495ae1",
@@ -13,9 +13,9 @@
       "n": 319
     },
     "videos/kft/index.json": {
-      "v": "75f7dd52fa",
-      "bytes": 242351,
-      "n": 1164
+      "v": "4363475494",
+      "bytes": 242518,
+      "n": 1165
     },
     "videos/kft/playlists.json": {
       "v": "beacdc4dcd",
@@ -23,9 +23,9 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "e90c893637",
-      "bytes": 43687,
-      "n": 66
+      "v": "323dfc5e17",
+      "bytes": 43837,
+      "n": 67
     },
     "videos/official/index.json": {
       "v": "600da21b83",
@@ -63,17 +63,17 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "555ead2edf",
-      "bytes": 27153,
+      "v": "53e4a75b28",
+      "bytes": 27181,
       "n": 134
     },
     "search.json": {
-      "v": "17e7cb01ee",
-      "bytes": 814359,
-      "n": 7408
+      "v": "75fcf7af09",
+      "bytes": 814446,
+      "n": 7409
     },
     "coverage.json": {
-      "v": "6067a4333a",
+      "v": "dd895385e7",
       "bytes": 953,
       "n": 3326
     }
@@ -81,7 +81,7 @@
   "counts": {
     "uoc": 307,
     "collection": 319,
-    "kft": 1164,
+    "kft": 1165,
     "kftShorts": 31,
     "official": 2225,
     "other": 1,
@@ -376,6 +376,16 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "clDh11UyHgM",
+        "title": "Gurus are encouraging degeneracy",
+        "date": "2026-12-13",
+        "thumbnail": "https://i.ytimg.com/vi/clDh11UyHgM/mqdefault.jpg",
+        "kind": "extract",
+        "format": "extract",
+        "short": false,
+        "channel": "kft"
+      },
+      {
         "id": "v67VuuTNAdU",
         "title": "Is there security in belief?",
         "date": "2026-12-12",
@@ -463,16 +473,6 @@
         "kind": "extract",
         "format": "extract",
         "short": false,
-        "channel": "kft"
-      },
-      {
-        "id": "KuHX5XY1e60",
-        "title": "Have religious books become your authority?",
-        "date": "2026-12-03",
-        "thumbnail": "https://i.ytimg.com/vi/KuHX5XY1e60/mqdefault.jpg",
-        "kind": "short",
-        "format": "extract",
-        "short": true,
         "channel": "kft"
       }
     ],
