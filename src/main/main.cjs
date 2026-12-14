@@ -1,0 +1,289 @@
+// Krishnamurti Foundation desktop app: Electron main process.
+// Runs on Electron 11.5 (Chromium 87, Node 12.18: the macOS build for the Centre's Macs, OS X 10.10 and later) and on
+// Electron 45 (the Linux build). CommonJS only; Node 12 / Electron 11 APIs only (no protocol.handle, net.fetch,
+// Readable.toWeb, AbortSignal.timeout, setWindowOpenHandler without a fallback, or node: imports).
+// - Serves the UI from the app bundle over a private app://kft/ origin (registerBufferProtocol).
+// - Data: bundled snapshot (app/data) with an optional refreshed overlay in userData/data written at startup.
+// - YouTube embeds get an https Referer that names this app (embeds without one fail with error 153).
+// - Centre kiosk mode by default (see config.cjs); no external links, no browser windows, a fixed network allowlist.
+// - No analytics, no accounts, no remote code.
+'use strict';
+const { app, BrowserWindow, protocol, session, ipcMain, net, Menu, powerMonitor } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const fsp = fs.promises;
+const zlib = require('zlib');
+const { loadConfig } = require('./config.cjs');
+const { allowRequest, EMBED_RE } = require('./network.cjs');
+const lib = require('../shared/build-lib.cjs');
+const { writeData } = require('../shared/write-data.cjs');
+
+const { join, extname, normalize } = path;
+const ROOT = join(__dirname, '..', '..');
+const APP_DIR = join(ROOT, 'app');
+const APP_ID = 'org.kfoundation.desktop';
+const REFERER = 'https://' + APP_ID + '/';
+app.setName('Krishnamurti Foundation');
+const USER = app.getPath('userData');
+const OVERLAY = join(USER, 'data');
+const CONFIG = loadConfig({ userData: USER });
+const KIOSK = CONFIG.kiosk;
+const IS_MAC = process.platform === 'darwin';
+let allowQuit = !KIOSK; // set by the staff exit shortcut or a system shutdown
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
+
+// ---------- app://kft/ ----------
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.gz': 'application/octet-stream', '.pack': 'application/octet-stream', '.txt': 'text/plain' };
+const TEXT_TYPES = ['text/html', 'text/javascript', 'text/css', 'application/json', 'text/plain'];
+const exists = (p) => fsp.access(p).then(() => true, () => false);
+// Bundled files never change while the app runs: small ones are kept in memory after the first request.
+// Overlay files (written by the refresh) are read fresh. Large packs are read by byte range only.
+const MEM = new Map();
+const MEM_MAX = 4 * 1048576;
+function header(req, name) { const h = req.headers || {}; for (const k of Object.keys(h)) if (k.toLowerCase() === name) return String(h[k]); return ''; }
+function respond(status, type, data, extra) {
+  const r = { statusCode: status, mimeType: type || 'application/octet-stream', data, headers: Object.assign({ 'Accept-Ranges': 'bytes' }, extra || {}) };
+  if (TEXT_TYPES.indexOf(r.mimeType) >= 0) r.charset = 'utf-8';
+  return r;
+}
+async function readRange(file, start, end) {
+  const fh = await fsp.open(file, 'r');
+  try { const buf = Buffer.alloc(end - start + 1); if (buf.length) await fh.read(buf, 0, buf.length, start); return buf; } finally { await fh.close(); }
+}
+async function serveFile(file, req, bundled) {
+  const type = TYPES[extname(file)] || 'application/octet-stream';
+  const range = header(req, 'range');
+  const st = await fsp.stat(file);
+  if (!st.isFile()) throw new Error('not a file');
+  if (range && /^bytes=\d*-\d*$/.test(range)) {
+    const se = range.slice(6).split('-');
+    const start = se[0] === '' ? Math.max(0, st.size - Number(se[1])) : Number(se[0]);
+    const end = se[0] === '' || se[1] === '' ? st.size - 1 : Math.min(Number(se[1]), st.size - 1);
+    if (start > end || start >= st.size) return respond(416, type, Buffer.alloc(0), { 'Content-Range': 'bytes */' + st.size });
+    return respond(206, type, await readRange(file, start, end), { 'Content-Range': 'bytes ' + start + '-' + end + '/' + st.size, 'Content-Length': String(end - start + 1) });
+  }
+  let buf = bundled ? MEM.get(file) : null;
+  if (!buf) { buf = await fsp.readFile(file); if (bundled && buf.length <= MEM_MAX) MEM.set(file, buf); }
+  return respond(200, type, buf, { 'Content-Length': String(buf.length) });
+}
+async function handleApp(req) {
+  let p;
+  try {
+    const url = new URL(req.url);
+    if (url.host !== 'kft') return respond(404, 'text/plain', Buffer.from('not found'));
+    p = normalize(decodeURIComponent(url.pathname)).replace(/\\/g, '/');
+  } catch (e) { return respond(400, 'text/plain', Buffer.from('bad request')); }
+  if (p.indexOf('..') >= 0) return respond(403, 'text/plain', Buffer.from('forbidden'));
+  if (p === '/' || p === '') p = '/index.html';
+  try {
+    if (p.startsWith('/data/')) {
+      const o = join(OVERLAY, p.slice(6));
+      if (await exists(o)) return await serveFile(o, req, false);
+    }
+    return await serveFile(join(APP_DIR, p), req, true);
+  } catch (e) { return respond(404, 'text/plain', Buffer.from('not found')); }
+}
+function registerProtocol() {
+  protocol.registerBufferProtocol('app', (req, cb) => { handleApp(req).then(cb, () => cb(respond(500, 'text/plain', Buffer.from('error')))); });
+}
+
+// ---------- window ----------
+let win = null;
+// Centre kiosk: visitors cannot quit, close, hide or minimise the app. Staff leave with the escape shortcut
+// (Cmd+Option+Shift+Q on a Mac, Ctrl+Alt+Shift+Q on Linux); a system shutdown/restart is always allowed.
+function staffQuit() { allowQuit = true; app.quit(); }
+const isStaffQuit = (i) => i.type === 'keyDown' && i.shift && i.alt && (IS_MAC ? i.meta : i.control) && String(i.key).toLowerCase() === 'q';
+// shortcuts that would leave, hide, reload or inspect the app (blocked in kiosk mode)
+function isBlockedKey(i) {
+  if (i.type !== 'keyDown') return false;
+  const k = String(i.key).toLowerCase();
+  const mod = IS_MAC ? i.meta : i.control;
+  if (k === 'f11' || k === 'f12' || k === 'f5') return true;
+  if (mod && ['q', 'w', 'h', 'm', 'r', 'n', 't', 'o', 'p', 's', 'u', ','].indexOf(k) >= 0) return true;
+  if (mod && i.alt && ['i', 'j', 'c', 'f', 'h', 'm'].indexOf(k) >= 0) return true; // DevTools, hide others, full screen
+  if (mod && i.shift && ['i', 'j', 'c', 'r', 'delete', 'backspace'].indexOf(k) >= 0) return true;
+  if (IS_MAC && i.meta && i.control && k === 'f') return true; // leave full screen
+  if (!IS_MAC && i.alt && (k === 'f4' || k === 'home')) return true;
+  return false;
+}
+// No other windows, no navigation away from app://kft/, frames only for the youtube-nocookie embed.
+// Nothing is ever handed to a browser (no shell.openExternal anywhere in the app).
+function lockNavigation(wc) {
+  if (typeof wc.setWindowOpenHandler === 'function') wc.setWindowOpenHandler(() => ({ action: 'deny' })); // Electron 12+
+  else wc.on('new-window', (e) => e.preventDefault()); // Electron 11
+  wc.on('will-navigate', (e, url) => { if (!String(url).startsWith('app://kft/')) e.preventDefault(); });
+  wc.on('will-redirect', (e, url, isInPlace, isMainFrame) => { if (isMainFrame && !String(url).startsWith('app://kft/')) e.preventDefault(); });
+  // Electron 25+ only (the Linux build); on Electron 11 the webRequest allowlist blocks the same frame loads
+  wc.on('will-frame-navigate', (e) => { const url = String(e.url || ''); if (e.isMainFrame ? !url.startsWith('app://kft/') : !(EMBED_RE.test(url) || url === 'about:blank' || url === 'about:srcdoc')) e.preventDefault(); });
+  wc.on('will-attach-webview', (e) => e.preventDefault());
+  if (KIOSK) wc.on('context-menu', (e) => e.preventDefault());
+}
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1440, height: 900, minWidth: 1024, minHeight: 680, title: 'Krishnamurti Foundation', backgroundColor: '#ffffff', show: false,
+    kiosk: KIOSK, fullscreen: KIOSK || undefined, autoHideMenuBar: KIOSK, closable: !KIOSK, minimizable: !KIOSK,
+    webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, enableRemoteModule: false, webSecurity: true, spellcheck: false, devTools: !KIOSK },
+  });
+  // Show the window when the page is ready, and in any case after a few seconds or if the page fails to load,
+  // so a slow or failed load can never leave the app running with no visible window.
+  const reveal = () => { if (win && !win.isDestroyed() && !win.isVisible()) { win.show(); if (KIOSK) win.setKiosk(true); } };
+  win.once('ready-to-show', reveal);
+  win.webContents.once('did-fail-load', reveal);
+  win.webContents.on('render-process-gone', () => { reveal(); if (KIOSK && win && !win.isDestroyed()) setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, 1000); });
+  setTimeout(reveal, 4000);
+  win.on('close', (e) => { if (!allowQuit) e.preventDefault(); });
+  win.on('closed', () => { win = null; });
+  if (KIOSK) {
+    win.on('minimize', () => { win.restore(); win.focus(); });
+    win.on('leave-full-screen', () => { if (!allowQuit) win.setKiosk(true); });
+    win.webContents.on('devtools-opened', () => win.webContents.closeDevTools());
+  }
+  win.webContents.on('before-input-event', (e, input) => {
+    if (isStaffQuit(input)) { e.preventDefault(); staffQuit(); return; }
+    if (KIOSK && isBlockedKey(input)) e.preventDefault();
+  });
+  win.loadURL('app://kft/index.html');
+  win.webContents.once('did-finish-load', () => { if (CONFIG.refresh) setTimeout(refreshData, 1500); });
+}
+
+function secureSession() {
+  const ses = session.defaultSession;
+  ses.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'fullscreen'));
+  if (typeof ses.setPermissionCheckHandler === 'function') ses.setPermissionCheckHandler((wc, permission) => permission === 'fullscreen');
+  // Allowlist: the app's own files and the YouTube embed / Podbean audio hosts. The startup refresh (main process only)
+  // may also reach the library sources, and only when it is enabled.
+  const opts = { kiosk: KIOSK, dataHosts: CONFIG.refresh ? lib.ALLOWED_HOSTS : null };
+  ses.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, (d, cb) => cb({ cancel: !allowRequest(d, opts) }));
+  // YouTube's embedded player needs an https Referer; pages on app:// send none. Identify the app instead.
+  ses.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube-nocookie.com/embed/*'] }, (d, cb) => {
+    const hdr = d.requestHeaders;
+    const ref = hdr.Referer || hdr.referer || '';
+    if (!/^https:\/\//.test(ref)) { delete hdr.referer; hdr.Referer = REFERER; }
+    cb({ requestHeaders: hdr });
+  });
+}
+
+// ---------- IPC (fixed, small bridge; see preload.cjs) ----------
+// No downloads: the Centre's shared Macs keep no podcast files (Saved and offline listening were removed).
+ipcMain.handle('kft:config', () => ({ kiosk: KIOSK, idleMinutes: CONFIG.idleMinutes, refresh: CONFIG.refresh }));
+ipcMain.handle('kft:version', () => app.getVersion());
+
+// ---------- optional live refresh at startup (config "refresh") ----------
+// HTTP GET through Electron's net module (Electron 11 has no net.fetch); follows redirects; resolves null on failure.
+function httpGet(url, opts) {
+  opts = opts || {};
+  return new Promise((resolve) => {
+    let done = false; let timer = null; let req;
+    const finish = (v) => { if (!done) { done = true; clearTimeout(timer); resolve(v); } };
+    try { lib.assertAllowed(url); req = net.request({ url, redirect: 'follow' }); } catch (e) { resolve(null); return; }
+    req.setHeader('User-Agent', 'KFT-Desktop/' + app.getVersion());
+    for (const k of Object.keys(opts.headers || {})) req.setHeader(k, opts.headers[k]);
+    timer = setTimeout(() => { try { req.abort(); } catch (e) {} finish(null); }, opts.timeout || 60000);
+    req.on('response', (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => finish({ status: res.statusCode, headers: res.headers || {}, text: Buffer.concat(chunks).toString('utf8') }));
+      res.on('error', () => finish(null));
+    });
+    req.on('error', () => finish(null));
+    req.end();
+  });
+}
+const hdr1 = (res, name) => { if (!res) return ''; const v = res.headers[name] || res.headers[name.toLowerCase()]; return Array.isArray(v) ? String(v[0]) : String(v || ''); };
+const STATE = join(OVERLAY, 'refresh-state.json');
+// Cheap check first: has anything changed since the last refresh? (published library ETag, RSS ETags, WordPress items
+// modified since the last build). Returns the new state, or null when nothing changed.
+async function changedSince(since) {
+  let prev = {};
+  try { prev = JSON.parse(await fsp.readFile(STATE, 'utf8')); } catch (e) {}
+  const S = lib.SOURCES;
+  const wp = (t) => S.wp + t + '?per_page=1&_fields=id' + (since ? '&modified_after=' + encodeURIComponent(since) : '');
+  const urls = [S.pub + 'coverage.json', S.rss.uoc, S.rss.collection, wp('pages'), wp('kft_transcript')];
+  const res = await Promise.all(urls.map((u) => httpGet(u, { timeout: 20000, headers: { 'Cache-Control': 'no-cache' } })));
+  if (res.some((r) => !r || r.status >= 400)) return {};
+  const state = { pub: hdr1(res[0], 'ETag') || res[0].text.length, uoc: hdr1(res[1], 'ETag') || res[1].text.length, col: hdr1(res[2], 'ETag') || res[2].text.length };
+  const wpChanged = Number(hdr1(res[3], 'X-WP-Total') || 1) > 0 || Number(hdr1(res[4], 'X-WP-Total') || 1) > 0;
+  const same = since && !wpChanged && prev.pub === state.pub && prev.uoc === state.uoc && prev.col === state.col;
+  return same ? null : state;
+}
+let refreshing = false;
+async function refreshData() {
+  if (refreshing || !win) return;
+  if (typeof net.isOnline === 'function' && !net.isOnline()) { win.webContents.send('kft:data', { state: 'offline' }); return; }
+  refreshing = true;
+  win.webContents.send('kft:data', { state: 'checking' });
+  try {
+    const base = (await exists(join(OVERLAY, 'refresh-meta.json'))) ? OVERLAY : join(APP_DIR, 'data');
+    const meta = JSON.parse(await fsp.readFile(join(base, 'refresh-meta.json'), 'utf8'));
+    const prevCov = JSON.parse(await fsp.readFile(join(base, 'coverage.json'), 'utf8'));
+    const prevTopics = JSON.parse(await fsp.readFile(join(base, 'topics.json'), 'utf8'));
+    const since = String(meta.generatedAt || '').replace(/Z$/, '');
+    const state = await changedSince(since);
+    if (state === null) { win.webContents.send('kft:data', { state: 'current' }); return; }
+    let prevOverlay = null;
+    try { prevOverlay = JSON.parse(zlib.gunzipSync(await fsp.readFile(join(OVERLAY, 'read', 'overlay.json.gz'))).toString('utf8')); } catch (e) {}
+    const get = async (url) => { const r = await httpGet(url); if (!r) return null; if (r.status === 400 && /[?&]page=/.test(url)) return '[]'; return r.status >= 200 && r.status < 300 ? r.text : null; };
+    const io = {
+      text: get,
+      json: async (u) => { const t = await get(u); try { return t ? JSON.parse(t) : null; } catch (e) { return null; } },
+      listAll: async (b, fields, s) => {
+        const q = (p) => b + '?per_page=100&page=' + p + '&_fields=' + fields + '&orderby=id&order=desc' + (s ? '&modified_after=' + encodeURIComponent(s) : '');
+        let all = []; for (let p = 1; p < 60; p++) { const t = await get(q(p)); if (t == null) return p === 1 ? null : all; let arr; try { arr = JSON.parse(t); } catch (e) { break; } all = all.concat(arr); if (arr.length < 100) break; }
+        return all;
+      },
+    };
+    const out = await lib.buildData(io, { mode: 'refresh', prev: { readIndex: meta, topics: prevTopics.topics }, since });
+    // only accept a refresh whose core libraries arrived; otherwise keep what we have
+    if (!out.catalog.videos.length || !out.shows.uoc.count || !out.shows.collection.count) throw new Error('incomplete refresh');
+    await fsp.mkdir(OVERLAY, { recursive: true });
+    await writeData(OVERLAY, out, { overlay: true, prevMeta: meta, prevOverlay });
+    await fsp.writeFile(STATE, JSON.stringify(state));
+    const c = out.coverage; const diff = [];
+    const d = (n, a, b) => { if (b > a) diff.push('+' + (b - a) + ' ' + n); };
+    d('videos', prevCov.videosTotal, c.videosTotal); d('podcast episodes', prevCov.listen.podcastEpisodes, c.listen.podcastEpisodes);
+    d('transcripts', prevCov.read.transcripts, c.read.transcripts); d('articles', prevCov.read.articles, c.read.articles); d('book extracts', prevCov.read.extracts, c.read.extracts);
+    if (win) win.webContents.send('kft:data', { state: 'updated', added: diff.join(', ') });
+  } catch (e) {
+    // a failed check (e.g. the sources are blocked at the router) is silent: the bundled copy is shown, no error badge
+    if (win) win.webContents.send('kft:data', { state: 'failed' });
+  } finally { refreshing = false; }
+}
+
+// A newer app build ships a newer snapshot: drop an older refresh overlay so it cannot shadow the bundle, and drop an
+// overlay made against a different bundled text pack (its byte offsets would point into the wrong file).
+async function dropStaleOverlay() {
+  try {
+    const o = JSON.parse(await fsp.readFile(join(OVERLAY, 'coverage.json'), 'utf8'));
+    const b = JSON.parse(await fsp.readFile(join(APP_DIR, 'data', 'coverage.json'), 'utf8'));
+    if (String(o.generatedAt) < String(b.generatedAt) || String(o.packId || '') !== String(b.packId || '')) await (fsp.rm ? fsp.rm(OVERLAY, { recursive: true, force: true }) : fsp.rmdir(OVERLAY, { recursive: true }));
+  } catch (e) {}
+}
+
+if (!app.requestSingleInstanceLock()) { allowQuit = true; app.quit(); }
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
+app.on('web-contents-created', (e, wc) => lockNavigation(wc));
+
+app.whenReady().then(async () => {
+  await dropStaleOverlay();
+  registerProtocol();
+  secureSession();
+  Menu.setApplicationMenu(appMenu());
+  // a system shutdown/restart/log-out must not be blocked by the kiosk
+  powerMonitor.on('shutdown', () => { allowQuit = true; });
+  createWindow();
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+});
+app.on('before-quit', (e) => { if (!allowQuit) e.preventDefault(); });
+app.on('window-all-closed', () => { if (!IS_MAC || allowQuit) app.quit(); });
+
+// Kiosk: only the staff exit and editing (copy/paste in the search field). No Quit, Close, Hide, Minimize, Reload or DevTools.
+function appMenu() {
+  const staff = { label: 'Staff exit', accelerator: IS_MAC ? 'Command+Alt+Shift+Q' : 'Control+Alt+Shift+Q', click: staffQuit };
+  if (KIOSK) return IS_MAC ? Menu.buildFromTemplate([{ label: app.name, submenu: [staff] }, { role: 'editMenu' }]) : null;
+  return Menu.buildFromTemplate([
+    ...(IS_MAC ? [{ role: 'appMenu' }] : [{ label: 'File', submenu: [{ role: 'quit' }] }]), { role: 'editMenu' },
+    { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
+    { role: 'windowMenu' },
+  ]);
+}

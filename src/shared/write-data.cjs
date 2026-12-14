@@ -1,8 +1,9 @@
 // Writes the output of buildData() into a data directory (bundled app/data or the app's userData overlay).
-import { mkdir, writeFile, rename, readdir, unlink } from 'node:fs/promises';
-import { gzipSync } from 'node:zlib';
-import { join } from 'node:path';
-import { shardBodies } from './build-lib.mjs';
+'use strict';
+const { mkdir, writeFile, rename, readdir, unlink } = require('fs').promises;
+const { gzipSync } = require('zlib');
+const { join } = require('path');
+const { shardBodies } = require('./build-lib.cjs');
 
 async function atomic(path, buf) {
   const tmp = path + '.tmp-' + process.pid;
@@ -12,7 +13,7 @@ async function atomic(path, buf) {
 const J = (o) => Buffer.from(JSON.stringify(o));
 
 // full: write every shard. overlay: write only changed bodies into read/overlay.json.gz and point their index rows at it.
-export async function writeData(dir, out, { overlay = false, prevShardMap = null, prevOverlay = null } = {}) {
+async function writeData(dir, out, { overlay = false, prevShardMap = null, prevOverlay = null } = {}) {
   await mkdir(join(dir, 'read'), { recursive: true });
   const { catalog, shows, topics, readIndex, bodies, coverage, flags, warn } = out;
   let map;
@@ -37,3 +38,5 @@ export async function writeData(dir, out, { overlay = false, prevShardMap = null
   await atomic(join(dir, 'build-report.json'), Buffer.from(JSON.stringify({ generatedAt: catalog.generatedAt, flags, warnings: warn }, null, 1)));
   return { shards: new Set(Object.values(map)).size };
 }
+
+module.exports = { writeData };

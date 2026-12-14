@@ -1,6 +1,6 @@
-# OS X 10.10 Yosemite Mac: kiosk web build (fallback)
+# Backup: kiosk web build in a kiosk browser (e.g. on the OS X 10.10 Yosemite Mac)
 
-No Electron release that runs this app supports Yosemite (Electron 26, the oldest build here, needs macOS 10.13). This Mac instead runs the same UI as a **locked-down web build**, served by a tiny web server on the Mac itself (`127.0.0.1` only, not reachable from the network) and shown in a kiosk browser. If the hardware allows, upgrading it to 10.13 High Sierra and using the app is simpler and preferred.
+The main route for every video-room Mac, including Yosemite and Sierra, is the Electron 11 app (`README.md`). Use this backup only if the app does not work on a Mac (for example if YouTube playback fails in Electron 11 there): the same UI as a **locked-down web build**, served by a tiny web server on the Mac itself (`127.0.0.1` only, not reachable from the network) and shown in a kiosk browser.
 
 What is the same as the app: all sections, search, Topics, the bundled library (works without internet), the idle reset to Home after 20 minutes, no external links, no analytics. What differs: no startup refresh (the build is a snapshot; update it when a new app version is released), and the browser's own kiosk mode does the locking (no Electron allowlist), so the router allowlist (`network-allowlist.md`) matters more on this Mac.
 

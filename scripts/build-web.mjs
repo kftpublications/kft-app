@@ -1,18 +1,20 @@
 // Builds web/: the app's UI as a plain static website for testing in a browser (no Electron).
 // Usage: npm run web   (then e.g. `npm run serve:web` and open http://127.0.0.1:5181/)
-// - Copies app/ to web/ unchanged except index.html (marked as the web build, not indexed by search engines).
+// - Copies app/ to web/ (JS/CSS lowered to chrome87 by scripts/stage.mjs) with index.html (marked as the web build, not indexed by search engines).
 // - Adds sw.js, a small service worker that keeps opened pages and library data available offline.
 // - Every path is relative, so web/ works from any folder or sub-path (https://host/some/path/).
 // - Electron-only features degrade: no startup refresh (the bundled snapshot is shown), saved podcast episodes
 //   are kept in the saved list and stream when online, external links open in a new tab.
-import { cp, rm, readFile, writeFile, readdir, stat } from 'node:fs/promises';
+import { readFile, writeFile, readdir, stat } from 'node:fs/promises';
+import { stageApp } from './stage.mjs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'app');
 const OUT = join(ROOT, 'web');
-await rm(OUT, { recursive: true, force: true });
-await cp(SRC, OUT, { recursive: true });
+// copy app/ with its JS and CSS lowered to Chromium 87 (same step as the packaged app; the kiosk web build is also the
+// fallback for old browsers, see deploy/macos/YOSEMITE.md)
+await stageApp(OUT);
 
 let html = await readFile(join(OUT, 'index.html'), 'utf8');
 html = html.replace('<html lang="en-GB">', '<html lang="en-GB" data-build="web">')

@@ -3,8 +3,10 @@
 import { readFile, mkdir, rm } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildData, assertAllowed } from '../src/shared/build-lib.mjs';
-import { writeData } from '../src/shared/write-data.mjs';
+import lib from '../src/shared/build-lib.cjs';
+import wd from '../src/shared/write-data.cjs';
+const { buildData, assertAllowed } = lib;
+const { writeData } = wd;
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OV = join(ROOT, 'cache', 'overlay-sim');
 await rm(OV, { recursive: true, force: true }); await mkdir(OV, { recursive: true });

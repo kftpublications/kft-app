@@ -14,6 +14,8 @@ node "$D/scripts/serve.mjs" 5182 web --base /kft/web-test/ >/dev/null 2>&1 & S2=
 trap 'kill $S1 $S2 2>/dev/null' EXIT
 sleep 1
 RC=0
+# engine guard (Electron 11 = Chromium 87 / Node 12): syntax and APIs
+node "$D/tests/compat.mjs" >/dev/null || { echo "FAIL tests/compat.mjs (run: node tests/compat.mjs)"; RC=1; }
 if [ "$WHICH" = electron ] || [ "$WHICH" = all ]; then TARGET=electron VP=$2 node "$D/tests/ui.mjs" || RC=1; fi
 if [ "$WHICH" = web ] || [ "$WHICH" = all ]; then TARGET=web VP=$2 node "$D/tests/ui.mjs" || RC=1; fi
 exit $RC

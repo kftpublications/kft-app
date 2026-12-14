@@ -5,8 +5,10 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildData, assertAllowed } from '../src/shared/build-lib.mjs';
-import { writeData } from '../src/shared/write-data.mjs';
+import lib from '../src/shared/build-lib.cjs';
+import wd from '../src/shared/write-data.cjs';
+const { buildData, assertAllowed } = lib;
+const { writeData } = wd;
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(ROOT, 'cache', 'http');

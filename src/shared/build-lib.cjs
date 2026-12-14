@@ -1,9 +1,10 @@
+'use strict';
 // Krishnamurti Foundation desktop app: data builder.
 // Shared by scripts/build-data.mjs (bundled snapshot) and the app's main process (live refresh at startup).
 // All site text is treated as data: it is reduced to plain-text blocks here and always escaped / set via
 // textContent in the UI. Nothing is invented: every item comes from a public source listed in SOURCES.
 
-export const SOURCES = {
+const SOURCES = {
   pub: 'https://kftpublications.github.io/kft-app/data/',
   wp: 'https://kfoundation.org/wp-json/wp/v2/',
   site: 'https://kfoundation.org/',
@@ -14,34 +15,34 @@ export const SOURCES = {
 };
 
 // Only these hosts may ever be fetched by the builder or the app's refresh.
-export const ALLOWED_HOSTS = new Set([
+const ALLOWED_HOSTS = new Set([
   'kfoundation.org', 'www.kfoundation.org', 'krishnamurticentre.org.uk', 'www.krishnamurticentre.org.uk',
   'kftpublications.github.io', 'feed.podbean.com', 'pbcdn1.podbean.com', 'mcdn.podbean.com',
 ]);
-export function assertAllowed(url) {
+function assertAllowed(url) {
   const h = new URL(url).hostname;
   if (!ALLOWED_HOSTS.has(h)) throw new Error('Host not allowed: ' + h);
 }
 
 // ---------- text helpers ----------
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', hellip: '…', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', middot: '·', bull: '•', copy: '©', eacute: 'é', egrave: 'è', aacute: 'á', agrave: 'à', ouml: 'ö', uuml: 'ü', auml: 'ä', ccedil: 'ç', iacute: 'í', oacute: 'ó', uacute: 'ú', ntilde: 'ñ', shy: '' };
-export function decode(s) {
+function decode(s) {
   return String(s ?? '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
     if (e[0] === '#') { const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); try { return String.fromCodePoint(n); } catch { return ''; } }
     return Object.prototype.hasOwnProperty.call(NAMED, e.toLowerCase()) ? NAMED[e.toLowerCase()] : m;
   });
 }
-export const clean = (s) => decode(String(s ?? '').replace(/<[^>]*>/g, ' ')).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/\s+/g, ' ').trim();
+const clean = (s) => decode(String(s ?? '').replace(/<[^>]*>/g, ' ')).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/\s+/g, ' ').trim();
 
 // Words that suggest text addressed to an AI agent / hidden instructions. Matches are reported, never obeyed.
 const FLAG_RE = /(ignore (all |any )?(previous|prior|above) instructions|as an ai\b|ai assistant|language model|system prompt|you are an? (ai|ai agent|ai assistant|large language model)\b|send (this|the) data to|disregard (your|the) instructions)/i;
-export function scanFlags(where, text, flags) {
+function scanFlags(where, text, flags) {
   const m = FLAG_RE.exec(text);
   if (m) flags.push({ where, match: m[0], context: text.slice(Math.max(0, m.index - 120), m.index + 160) });
 }
 
 // HTML (or Divi shortcode content) -> plain-text blocks [{t:'p'|'h'|'q'|'li'|'src', x}] (+ {t:'yt', id}).
-export function htmlToBlocks(html) {
+function htmlToBlocks(html) {
   let s = String(html || '');
   s = s.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|svg|form|button|select)\b[\s\S]*?<\/\1>/gi, ' ');
   // drop elements hidden by inline style (never shown on the site either)
@@ -78,7 +79,7 @@ export function htmlToBlocks(html) {
 
 // Page clean-up: drop the site-wide "Who Was Krishnamurti?" trailer, mark attributions and bylines,
 // and drop a short quote that the site repeats in full right after it.
-export function tidyBlocks(blocks) {
+function tidyBlocks(blocks) {
   let out = blocks.slice();
   const cut = out.findIndex((b, i) => i > 2 && b.x && /^(Who Was Krishnamurti\?)$/.test(b.x));
   if (cut > 0) out = out.slice(0, cut);
@@ -101,10 +102,10 @@ export function tidyBlocks(blocks) {
   }
   return res;
 }
-export const isoNow = () => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}Z`; };
+const isoNow = () => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}Z`; };
 const isoOf = (d) => { if (isNaN(d)) return null; const p = (n) => String(n).padStart(2, '0'); return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:00Z`; };
 
-export function stripPageTitle(raw) {
+function stripPageTitle(raw) {
   const t = clean(raw);
   const m = /^Krishnamurti:\s*(.+?)\s*[·•]\s*(From:.*|Transcript of.*)$/i.exec(t);
   if (m) return { title: m[1], source: m[2].replace(/^From:\s*/i, '') };
@@ -117,7 +118,7 @@ const slugKey = (u) => { try { return decodeURIComponent(String(u).trim().replac
 const ytId = (u) => (/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/)([\w-]{11})/.exec(u) || [])[1] || null;
 
 // ---------- site page parsers ----------
-export function parseToggles(html) {
+function parseToggles(html) {
   // Divi toggles: <div id? class="... et_pb_toggle ..."><h3 class="et_pb_toggle_title">T</h3><div class="et_pb_toggle_content ...">C</div></div>
   const out = [];
   const re = /<div(?:\s+id="([^"]*)")?\s+class="[^"]*\bet_pb_toggle\b[^"]*"[^>]*>\s*<h[1-6] class="et_pb_toggle_title">([\s\S]*?)<\/h[1-6]>\s*<div class="et_pb_toggle_content[^"]*">([\s\S]*?)<\/div>\s*<\/div>/g;
@@ -126,7 +127,7 @@ export function parseToggles(html) {
   return out;
 }
 
-export function parseTopicsPage(html) {
+function parseTopicsPage(html) {
   const body = html.slice(html.indexOf('<body'));
   const idxPos = body.search(/<h2[^>]*>\s*Index of Topics\s*<\/h2>/);
   const keyPos = Math.max(0, body.search(/<h1[^>]*>\s*Key Topics\s*<\/h1>/));
@@ -155,7 +156,7 @@ export function parseTopicsPage(html) {
   return { key, topics };
 }
 
-export function parseArticlesPage(html) {
+function parseArticlesPage(html) {
   // the article cards sit in #main-content; the site footer starts at its first <h4>
   const start = Math.max(html.indexOf('id="main-content"'), 0);
   const end = html.indexOf('<h4', start);
@@ -168,7 +169,7 @@ export function parseArticlesPage(html) {
   return out;
 }
 
-export function parseQuotesPage(html) {
+function parseQuotesPage(html) {
   const out = [];
   const re = /<div id="([a-z0-9-]+-quotes)" class="et_pb_module/g;
   const ids = [...html.matchAll(re)].map((m) => ({ anchor: m[1], index: m.index }));
@@ -208,7 +209,7 @@ export function parseQuotesPage(html) {
 }
 
 // ---------- RSS ----------
-export function parseRss(xml) {
+function parseRss(xml) {
   const items = [];
   for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
     const it = m[1];
@@ -226,7 +227,7 @@ export function parseRss(xml) {
 // ---------- main build ----------
 // io: { text(url) -> string|null, json(url) -> obj|null, log(msg) }
 // prev: previous output (for incremental refresh): { catalog, readIndex, meta }
-export async function buildData(io, { mode = 'full', prev = null, since = null } = {}) {
+async function buildData(io, { mode = 'full', prev = null, since = null } = {}) {
   const flags = [];
   const warn = []; const log = io.log || (() => {});
   const now = isoNow();
@@ -438,14 +439,14 @@ export async function buildData(io, { mode = 'full', prev = null, since = null }
   return { catalog, shows, topics: topics ? { version: 1, generatedAt: now, topics, unresolved: topics.unresolved || [] } : null, readIndex, bodies, coverage, flags, warn };
 }
 
-export function isAudioOnly(v) { return !v.hidden && (v.fm === 'full-audio' || (v.k === 'audio' && v.kind !== 'extract')); }
-export function isFullVideo(v) { return !v.hidden && v.kind === 'full' && !isAudioOnly(v); }
-export function isDocumentary(v, genres) { return !v.hidden && v.fm === 'full-video' && (v.g || []).some((g) => /^film$/i.test(genres[g] || '')); }
-export function isSubtitled(v) { return !v.hidden && Array.isArray(v.cl) && v.cl.length > 0 && !isAudioOnly(v); }
+function isAudioOnly(v) { return !v.hidden && (v.fm === 'full-audio' || (v.k === 'audio' && v.kind !== 'extract')); }
+function isFullVideo(v) { return !v.hidden && v.kind === 'full' && !isAudioOnly(v); }
+function isDocumentary(v, genres) { return !v.hidden && v.fm === 'full-video' && (v.g || []).some((g) => /^film$/i.test(genres[g] || '')); }
+function isSubtitled(v) { return !v.hidden && Array.isArray(v.cl) && v.cl.length > 0 && !isAudioOnly(v); }
 function countBy(arr, f) { const o = {}; for (const x of arr) { const k = f(x); o[k] = (o[k] || 0) + 1; } return o; }
 
 // Shard read bodies by kind, ~N items per shard. Returns { shards: {name: {id: blocks}}, map: {id: name} }
-export function shardBodies(readIndex, bodies, per = 120) {
+function shardBodies(readIndex, bodies, per = 120) {
   const shards = {}; const map = {};
   const byKind = {};
   for (const it of readIndex.items) { if (!bodies.has(it.id)) continue; (byKind[it.kind] ||= []).push(it.id); }
@@ -458,3 +459,5 @@ export function shardBodies(readIndex, bodies, per = 120) {
   }
   return { shards, map };
 }
+
+module.exports = { SOURCES, ALLOWED_HOSTS, assertAllowed, decode, clean, scanFlags, htmlToBlocks, tidyBlocks, isoNow, stripPageTitle, parseToggles, parseTopicsPage, parseArticlesPage, parseQuotesPage, parseRss, buildData, isAudioOnly, isFullVideo, isDocumentary, isSubtitled, shardBodies };

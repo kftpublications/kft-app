@@ -1,11 +1,11 @@
 // Packages the app into dist/ for the Centre's computers (unsigned), one zip per target:
-//   mac x64    Electron 26.6.10 (Chromium 116, Node 18.16), LSMinimumSystemVersion 10.13  -> Intel Macs on macOS 10.13 High Sierra and later
-//   mac arm64  Electron 26.6.10, same code (Apple silicon Macs, macOS 11 or later in practice)
-//   linux x64  Electron 45.7.0 (current Electron; see deploy/linux/)
-// The targets are listed in package.json "kft.targets". The main-process code is shared, so it must run on
-// Electron 26 / Node 18.16 (no Node 20+ or Electron 27+ APIs) and the UI on Chromium 116.
+//   mac x64    Electron 11.5.0 (Chromium 87, Node 12.18), LSMinimumSystemVersion 10.10 -> every video-room Mac (Intel, OS X 10.10 Yosemite and later)
+//   mac arm64  Electron 11.5.0, same code (Apple silicon Macs; Electron 11 is the first release with arm64)
+//   linux x64  Electron 45.7.0 (backup route; see deploy/linux/)
+// The targets are listed in package.json "kft.targets". The code is first staged by scripts/stage.mjs: the renderer is
+// lowered to chrome87 and the main process bundled for node12 (esbuild), so the same sources run on Electron 11 and 45.
 // Usage: node scripts/package.mjs [--zip-dir cache] [--only mac-x64,linux-x64]
-//   --zip-dir: folder holding electron26/ and electron45/ sub-folders (or the zips directly) with
+//   --zip-dir: folder holding electron11/ and electron45/ sub-folders (or the zips directly) with
 //   electron-v<version>-<platform>-<arch>.zip; each zip is verified against the SHASUMS256.txt next to it.
 //   Without it @electron/packager downloads the zips itself (and checks their checksums).
 import { packager } from '@electron/packager';
@@ -15,13 +15,15 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stageElectron } from './stage.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'));
 const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const zipRoot = arg('--zip-dir') ? join(ROOT, arg('--zip-dir')) : undefined;
 const only = arg('--only') ? new Set(arg('--only').split(',')) : null;
-const KEEP = /^\/(app|src)(\/|$)|^\/package\.json$/;
 const out = join(ROOT, 'dist');
+const STAGE = join(ROOT, 'build', 'stage');
+await stageElectron(STAGE);
 const exists = (p) => access(p).then(() => true, () => false);
 const sha256 = (f) => new Promise((res, rej) => { const h = createHash('sha256'); createReadStream(f).on('data', (d) => h.update(d)).on('end', () => res(h.digest('hex'))).on('error', rej); });
 
@@ -47,12 +49,11 @@ for (const t of pkg.kft.targets) {
   if (only && !only.has(id)) continue;
   const mac = t.platform === 'darwin';
   const [appDir] = await packager({
-    dir: ROOT, out, platform: t.platform, arch: t.arch, electronVersion: t.electron, electronZipDir: await zipDirFor(t),
+    dir: STAGE, out, platform: t.platform, arch: t.arch, electronVersion: t.electron, electronZipDir: await zipDirFor(t),
     name: 'Krishnamurti Foundation', executableName: mac ? 'Krishnamurti Foundation' : 'krishnamurti-foundation', appBundleId: 'org.kfoundation.desktop',
     appVersion: pkg.version, buildVersion: pkg.version, appCategoryType: 'public.app-category.education',
     appCopyright: 'Krishnamurti Foundation Trust', icon: join(ROOT, 'build', mac ? 'icon.icns' : 'icon.png'),
-    asar: { unpack: '**/src/{main/refresh-worker.mjs,shared/**}' }, prune: true, overwrite: true, derefSymlinks: true,
-    ignore: (p) => p !== '' && !KEEP.test(p),
+    asar: true, prune: false, overwrite: true, derefSymlinks: true,
     ...(mac ? { extendInfo: { LSMinimumSystemVersion: t.minSystem, NSHumanReadableCopyright: 'Krishnamurti Foundation Trust' } } : {}),
   });
   const zip = join(out, `Krishnamurti-Foundation-${pkg.version}-${id}.zip`);

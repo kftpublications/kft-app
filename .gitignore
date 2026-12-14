@@ -7,3 +7,4 @@ tests/last-results*.json
 .DS_Store
 shots/
 web/
+build/stage/

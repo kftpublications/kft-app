@@ -21,22 +21,24 @@ How the Watch sub-sections are decided:
 
 ## Which build for which computer
 
-The Centre's video-room Macs are all Intel (x64): two on macOS 10.13 High Sierra, one on 10.12 Sierra (upgrade it to 10.13 first) and one on OS X 10.10 Yosemite. `package.json` (`kft.targets`) builds:
+The Centre's video-room Macs are all Intel (x64): two on macOS 10.13 High Sierra, one on 10.12 Sierra and one on OS X 10.10 Yosemite. **The main route for all four is one Electron 11 build.** `package.json` (`kft.targets`) builds:
 
 | Zip | Electron | Runs on |
 |---|---|---|
-| `Krishnamurti-Foundation-<version>-mac-x64.zip` | 26.6.10 (Chromium 116, Node 18.16) | Intel Macs, macOS 10.13 High Sierra or later (`LSMinimumSystemVersion` 10.13). Electron 26 is the last release that supports 10.13; Electron 27 dropped 10.13/10.14. |
-| `Krishnamurti-Foundation-<version>-mac-arm64.zip` | 26.6.10 | Apple silicon Macs (macOS 11 or later); same code, not needed for the video room |
-| `Krishnamurti-Foundation-<version>-linux-x64.zip` | 45.7.0 | a Linux PC as a kiosk, see `deploy/linux/` |
-| — | — | OS X 10.10 Yosemite: no Electron build runs there. Use the local kiosk web server instead (`deploy/macos/YOSEMITE.md`). |
+| `Krishnamurti-Foundation-<version>-mac-x64.zip` | **11.5.0** (Chromium 87, Node 12.18) | every video-room Mac: Intel, OS X 10.10 Yosemite or later (`LSMinimumSystemVersion` 10.10). Electron 11 / Chromium 87 is the last release line that supports 10.10. |
+| `Krishnamurti-Foundation-<version>-mac-arm64.zip` | 11.5.0 | Apple silicon Macs; same code, not needed for the video room |
+| `Krishnamurti-Foundation-<version>-linux-x64.zip` | 45.7.0 | backup: a Linux PC as a kiosk, see `deploy/linux/` |
+| kiosk web build + local server | — | backup for a Mac where the app does not work: `deploy/macos/YOSEMITE.md` (`scripts/serve.mjs --kiosk`, or the Python server built into OS X) |
 
-Electron 26 is out of security support upstream. In this app that risk is limited: no remote code, a sandboxed renderer, no Node in the page, a fixed network allowlist (YouTube embed + Podbean audio), no external links. Keep the Macs on the Centre network only.
+**Security note.** Chromium 87 (Electron 11, 2020) gets no security fixes any more. That is accepted here because the app is locked down: kiosk mode (no browser, no other apps, no address bar, no DevTools), no remote code (the UI is bundled), a sandboxed renderer with no Node access, no external links, and a network allowlist inside the app (only the YouTube embed and Podbean audio hosts, `src/main/network.cjs`) that should be repeated on the router (`deploy/macos/network-allowlist.md`). Keep these Macs on the Centre network for this use only.
 
-**Before rolling out to the whole room: test YouTube playback live in Electron 26 on one High Sierra Mac** (play a Watch video, a Topic page video and a Listen audio talk; let one run to the end and check that it returns to the poster). The embedded player, its network hosts and its end-of-video messages can only be checked on the real machine; see "Test on a real High Sierra Mac" in `deploy/macos/README.md`.
+**Before rolling out: test YouTube playback live in Electron 11 on the Yosemite Mac and on the Sierra Mac** (and one High Sierra Mac): play a Watch video, a Topic page video and a Listen audio talk; let one run to the end and check that it returns to the poster. The embedded player, its network hosts and its end-of-video messages can only be checked on the real machines; see "Test on the real Macs" in `deploy/macos/README.md`.
+
+Code rules for the old engines: the renderer must run on Chromium 87 and the main process on Electron 11's Node 12 (CommonJS, `registerBufferProtocol`, `net.request`, the `new-window` event; no `protocol.handle`, `net.fetch`, `Array.prototype.at`, `Object.hasOwn`, `structuredClone`, CSS `:has()`/`:is()`/nesting/`aspect-ratio`, top-level await). `scripts/stage.mjs` lowers the code with esbuild (renderer `chrome87`, main bundle `node12`) for the packaged app and the web build, and `tests/compat.mjs` fails on syntax or APIs those engines lack. The same main-process code runs on Electron 45 for Linux (feature-detected where the APIs differ).
 
 ## Install on a Mac (unsigned build)
 
-1. Download the zip: `…-mac-x64.zip` for Intel Macs (all video-room Macs), `…-mac-arm64.zip` for Apple silicon. (Apple menu > About This Mac: "Processor Intel…" means x64, "Chip Apple M…" means arm64.) The x64 app needs macOS 10.13 High Sierra or later.
+1. Download the zip: `…-mac-x64.zip` for Intel Macs (all video-room Macs), `…-mac-arm64.zip` for Apple silicon. (Apple menu > About This Mac: "Processor Intel…" means x64, "Chip Apple M…" means arm64.) The x64 app runs on OS X 10.10 Yosemite or later.
 2. Double-click the zip. Drag **Krishnamurti Foundation.app** into **Applications**.
 3. Remove the "downloaded from the internet" flag. Open **Terminal** (Applications > Utilities > Terminal) and run:
 
@@ -52,7 +54,7 @@ Electron 26 is out of security support upstream. In this app that risk is limite
 
    `codesign` comes with macOS. If Terminal offers to install the command line developer tools, click **Install** (free, from Apple), then run the line again.
 4. Open the app once by hand:
-   - **macOS 10.13 High Sierra to 14 Sonoma**: Control-click (or right-click) the app in Applications > **Open** > **Open**. This is needed only if step 3 was skipped.
+   - **OS X 10.10 Yosemite to macOS 14 Sonoma**: Control-click (or right-click) the app in Applications > **Open** > **Open**. This is needed only if step 3 was skipped.
    - **macOS 15 Sequoia and later**: Control-click > Open no longer bypasses Gatekeeper. Open the app, dismiss the warning, then go to **System Settings > Privacy & Security**, scroll to the message about "Krishnamurti Foundation", click **Open Anyway** and confirm with an administrator password. (Or use the `xattr -dr com.apple.quarantine` line from step 3, which avoids the warning.)
 
 Steps 3 and 4 are needed once per Mac, and again after installing a new version. For the Centre's video room, follow `deploy/macos/README.md` afterwards (kiosk user, start on power-on, network allowlist).
@@ -72,7 +74,7 @@ Signing and notarising (so the app opens without the steps above) needs an **App
 
 ## Develop
 
-Requirements: Node 20+ to build (tested with Node 22). The app itself runs on Electron 26.6.10 on the Macs, so `src/` (main process, shared with the Linux Electron 45 build) must stay within Node 18.16 and Electron 26 APIs, and `app/` within what Chromium 116 supports.
+Requirements: Node 20+ to build (tested with Node 22). The app itself runs on Electron 11.5.0 on the Macs, so `src/` (main process, CommonJS, shared with the Linux Electron 45 build) must stay within Node 12 and Electron 11 APIs, and `app/` within what Chromium 87 supports (`node tests/compat.mjs` checks).
 
 ```sh
 npm install                 # dev dependencies only: electron, @electron/packager, three @fontsource font packages
@@ -81,8 +83,8 @@ npm run data                # rebuild the bundled data snapshot in app/data/ fro
 npm run serve               # serve app/ at http://127.0.0.1:5180/ to work on the UI in a browser
 npm run web                 # build web/: the UI as a static website for testing (see below)
 npm run serve:web           # serve web/ at http://127.0.0.1:5181/
-npx electron .              # run the desktop app (on a Mac)
-npm run package             # build dist/*-mac-x64.zip, *-mac-arm64.zip (Electron 26.6.10) and *-linux-x64.zip (Electron 45.7.0) from the Electron zips in cache/electron26 and cache/electron45 (checked against SHASUMS256.txt), then check them; npm run package:download lets @electron/packager download them
+npx electron . --windowed   # run the desktop app (on a Mac; without --windowed it starts as a full-screen kiosk)
+npm run package             # stage (esbuild: chrome87 / node12), then build dist/*-mac-x64.zip, *-mac-arm64.zip (Electron 11.5.0) and *-linux-x64.zip (Electron 45.7.0) from the Electron zips in cache/electron11 and cache/electron45 (checked against SHASUMS256.txt), then check them; npm run package:download lets @electron/packager download them
 ```
 
 ### Web version for testing

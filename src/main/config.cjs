@@ -1,4 +1,4 @@
-// Settings for the desktop app (Electron main process). Node 18.16 / Electron 26 compatible.
+// Settings for the desktop app (Electron main process). CommonJS for Electron 11 (Node 12) and Electron 45.
 //
 // Centre builds start in kiosk mode by default. Settings come from, later ones winning:
 //   1. the defaults below
@@ -9,10 +9,11 @@
 //   4. command-line flags: --windowed (no kiosk, DevTools allowed: for development), --kiosk, --no-refresh, --refresh,
 //      --idle-minutes=N; or the environment variable KFT_WINDOWED=1.
 // Example config.json: { "kiosk": true, "refresh": false, "idleMinutes": 20 }
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+'use strict';
+const { readFileSync } = require('fs');
+const { join } = require('path');
 
-export const DEFAULTS = Object.freeze({
+const DEFAULTS = Object.freeze({
   kiosk: true, // full-screen kiosk: no Dock/menu bar, no Cmd+Tab / Force Quit, no Quit/Close/Hide/Minimize, no DevTools
   refresh: true, // check kfoundation.org / Podbean / the published library at startup and add anything new
   idleMinutes: 20, // reset to Home for the next visitor after this many idle minutes (never while audio/video plays)
@@ -29,10 +30,10 @@ function pick(o) {
   if (Number.isFinite(n) && n >= 1 && n <= 24 * 60) out.idleMinutes = Math.round(n);
   return out;
 }
-export function systemConfigPath(platform = process.platform) {
+function systemConfigPath(platform = process.platform) {
   return platform === 'darwin' ? '/Library/Application Support/Krishnamurti Foundation/config.json' : platform === 'linux' ? '/etc/krishnamurti-foundation/config.json' : null;
 }
-export function loadConfig({ userData, argv = process.argv, env = process.env, platform = process.platform } = {}) {
+function loadConfig({ userData, argv = process.argv, env = process.env, platform = process.platform } = {}) {
   const cfg = { ...DEFAULTS };
   if (userData) Object.assign(cfg, pick(readJson(join(userData, 'config.json'))));
   const sys = systemConfigPath(platform);
@@ -47,3 +48,5 @@ export function loadConfig({ userData, argv = process.argv, env = process.env, p
   }
   return cfg;
 }
+
+module.exports = { DEFAULTS, loadConfig, systemConfigPath };

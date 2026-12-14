@@ -121,14 +121,16 @@ h3 { font-size: 21px; line-height: 1.15; margin: 0; font-variation-settings: 'op
 .grid.wide { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
 .grid.rows { grid-template-columns: 1fr; gap: 0; }
 .card { display: flex; flex-direction: column; gap: 8px; text-decoration: none; min-width: 0; }
-.card .thumb { position: relative; aspect-ratio: 16 / 9; background: var(--tint) center / cover no-repeat; overflow: hidden; border-radius: 4px; }
-.card .thumb img { width: 100%; height: 100%; object-fit: cover; }
+.card .thumb { position: relative; background: var(--tint) center / cover no-repeat; overflow: hidden; border-radius: 4px; }
+/* 16:9 box without aspect-ratio (Chromium 88+): the pseudo-element's padding is a share of the box's own width */
+.card .thumb::before, .video-wrap::before { content: ''; display: block; padding-top: 56.25%; }
+.card .thumb img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
 .card .thumb .badge { position: absolute; left: 8px; bottom: 8px; background: #000; color: #fff; font-family: var(--cond); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; padding: 2px 6px; }
 .card .t { font-family: var(--serif); font-weight: 600; font-size: 18px; line-height: 1.2; color: var(--ink); font-variation-settings: 'opsz' 24; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .card .m { font-size: 14px; color: var(--muted); }
 .card:hover .t { text-decoration: underline; text-underline-offset: 3px; }
 .thumb.ph { display: flex; align-items: center; justify-content: center; background: var(--tint); }
-.thumb.ph .ph-text { font-family: var(--serif); font-style: italic; color: var(--muted); font-size: 15px; padding: 0 16px; text-align: center; }
+.thumb.ph .ph-text { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; font-family: var(--serif); font-style: italic; color: var(--muted); font-size: 15px; padding: 0 16px; text-align: center; }
 
 .row { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 12px 12px; margin: 0 -12px; border-radius: 6px; text-decoration: none; }
 .row:hover { background: var(--tint); }
@@ -231,16 +233,16 @@ details.passage summary::-webkit-details-marker { display: none; }
 .reader-tools { display: flex; gap: 8px; align-items: center; }
 
 /* video */
-.video-wrap { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 6px; overflow: hidden; width: min(100%, 1280px, calc((100vh - 290px - var(--player-h)) * 16 / 9)); min-width: 560px; }
+.video-wrap { position: relative; background: #000; border-radius: 6px; overflow: hidden; width: min(100%, 1280px, calc((100vh - 290px - var(--player-h)) * 16 / 9)); min-width: 560px; }
 h1.video-title { font-size: 34px; max-width: 1280px; }
 .video-wrap.inline { width: min(100%, 860px); min-width: 0; }
 .video-wrap.inline { background: #1a1a1a; }
 .video-wrap.inline .start span { background: #fff; color: #000; }
-.video-wrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.video-wrap .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .85; }
-.video-wrap .start { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: transparent; border: 0; cursor: pointer; }
+.video-wrap iframe { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; border: 0; }
+.video-wrap .poster { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: .85; }
+.video-wrap .start { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; background: transparent; border: 0; cursor: pointer; }
 .video-wrap .start span { background: #000; color: #fff; font-family: var(--cond); font-weight: 700; text-transform: uppercase; padding: 14px 22px; font-size: 18px; letter-spacing: .04em; border-radius: 4px; }
-.video-wrap .offline { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; text-align: center; padding: 24px; background: rgba(0,0,0,.65); }
+.video-wrap .offline { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; color: #fff; text-align: center; padding: 24px; background: rgba(0,0,0,.65); }
 .detail { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; margin-top: 22px; max-width: 1280px; }
 .facts { background: var(--tint); border-radius: 6px; padding: 6px 18px 16px; font-size: 15px; }
 .facts dt { font-family: var(--cond); font-weight: 700; text-transform: uppercase; font-size: 13px; margin-top: 10px; }
@@ -267,7 +269,12 @@ h1.video-title { font-size: 34px; max-width: 1280px; }
 .play-btn { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--ink); color: var(--on-ink); font-size: 17px; cursor: pointer; }
 .icon-btn { min-width: 40px; height: 36px; border: 0; border-radius: 4px; background: var(--field); cursor: pointer; font-size: 13px; font-weight: 600; }
 .pl-seek { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
-.pl-seek input { width: 100%; accent-color: var(--ink); }
+.pl-seek input { width: 100%; -webkit-appearance: none; height: 18px; background: transparent; margin: 0; }
+/* black/white range without accent-color (Chromium 93+) */
+.pl-seek input::-webkit-slider-runnable-track { height: 4px; background: var(--field); border-radius: 2px; }
+.pl-seek input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--ink); }
+.pl-seek input::-moz-range-track { height: 4px; background: var(--field); border-radius: 2px; }
+.pl-seek input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ink); }
 
 .toast { border-radius: 6px; position: fixed; right: 24px; bottom: calc(24px + var(--player-h)); background: var(--ink); color: var(--on-ink); padding: 12px 16px; z-index: 30; max-width: 420px; font-size: 15px; }
 .empty { background: var(--tint); border-radius: 6px; padding: 28px; color: var(--muted); max-width: 720px; }

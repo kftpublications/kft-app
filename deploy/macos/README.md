@@ -4,11 +4,10 @@ The Centre's video-room Macs run the app as a kiosk: it opens full screen when t
 
 | Mac | What to install |
 |---|---|
-| macOS 10.13 High Sierra (x2) | `Krishnamurti-Foundation-<version>-mac-x64.zip` (Electron 26.6.10) |
-| macOS 10.12 Sierra (x1) | upgrade to 10.13 High Sierra first (free from the App Store / Apple support page), then as above |
-| OS X 10.10 Yosemite (x1) | no app build runs there: use the local kiosk web build, see `YOSEMITE.md` |
+| macOS 10.13 High Sierra (x2), 10.12 Sierra (x1), OS X 10.10 Yosemite (x1) | the same `Krishnamurti-Foundation-<version>-mac-x64.zip` (Electron 11.5.0, Chromium 87; runs on 10.10 and later) |
+| backup, only if the app does not work on a Mac | the kiosk web build in a kiosk browser, see `YOSEMITE.md` |
 
-**Test one High Sierra Mac completely before setting up the others** (see the last section): the YouTube embedded player can only be checked live on the real machine.
+**Test the Yosemite Mac and the Sierra Mac completely before setting up the others** (see the last section): the YouTube embedded player can only be checked live in Electron 11 on the real machines. Chromium 87 gets no security fixes; that is why the kiosk lockdown and the network allowlist (inside the app and on the router) matter.
 
 ## 1. A standard user with automatic login
 
@@ -20,9 +19,9 @@ The Centre's video-room Macs run the app as a kiosk: it opens full screen when t
 
 ## 2. Install the app
 
-1. Copy `Krishnamurti-Foundation-<version>-mac-x64.zip` to the Mac, double-click it, drag **Krishnamurti Foundation.app** into **/Applications**.
+1. Copy `Krishnamurti-Foundation-<version>-mac-x64.zip` to the Mac (all four video-room Macs use this one), double-click it, drag **Krishnamurti Foundation.app** into **/Applications**.
 2. In Terminal (as the administrator): `sudo xattr -dr com.apple.quarantine "/Applications/Krishnamurti Foundation.app"`
-3. Open it once from Applications to check it starts (on High Sierra: Control-click > Open > Open if it was not cleared in step 2).
+3. Open it once from Applications to check it starts (Control-click > Open > Open if it was not cleared in step 2).
 
 ## 3. Start on power-on and restart if closed (LaunchAgent)
 
@@ -61,16 +60,16 @@ Shut down or restart with the power button menu (hold the power button) or remot
 
 ## 4. Allow only this app (optional, recommended)
 
-- **macOS 10.13 High Sierra**: System Preferences > **Parental Controls** > `Centre` > Apps > **Limit Applications** and allow only Krishnamurti Foundation. (Screen Time replaces Parental Controls from macOS 10.15.)
+- **OS X 10.10 to macOS 10.14**: System Preferences > **Parental Controls** > `Centre` > Apps > **Limit Applications** and allow only Krishnamurti Foundation. (Screen Time replaces Parental Controls from macOS 10.15.)
 - **MDM** (if the Centre uses one, e.g. Jamf, Mosyle, Apple Business Manager): a restrictions profile (`com.apple.applicationaccess.new` "allow only these apps" with bundle id `org.kfoundation.desktop`), plus disabled App Store / Software Update prompts for the `Centre` user.
 
 ## 5. Router / firewall allowlist
 
 The app itself only lets requests through to its bundled files and the streaming hosts (an allowlist inside the app). On the router, allow the same hosts for the video-room Macs and block everything else. The exact list is in `network-allowlist.md` in this folder.
 
-## 6. Test on a real High Sierra Mac (before rolling out)
+## 6. Test on the real Macs (before rolling out)
 
-These can only be checked on the real machine with Electron 26:
+Do this on the Yosemite Mac and the Sierra Mac first, then one High Sierra Mac. These can only be checked on the real machines with Electron 11:
 
 1. The app starts full screen; the Dock and menu bar stay hidden; Cmd+Tab, Cmd+Q, Cmd+W, Cmd+H, Cmd+M and Cmd+Option+Esc do nothing; right-click shows no menu.
 2. **YouTube playback**: Watch > Full-length videos > any video > Play; a Topic page video; a Listen > Audio talks item. Each must play (no "Video unavailable" / error 153), go full screen and back.
@@ -78,5 +77,5 @@ These can only be checked on the real machine with Electron 26:
 4. Let one short video play to the end: the player must return to the poster image (no YouTube end-screen suggestions).
 5. A podcast episode plays (Listen > Urgency of Change > Play latest episode).
 6. Leave the app untouched for 20 minutes (or set `idleMinutes` to 1 for the test): it returns to Home, the search box is empty and the audio player is closed. While a video or episode is playing it must **not** reset.
-7. With the router allowlist active (section 5): videos, thumbnails and podcasts still work. If anything fails, note the host in the router log and add it to `network-allowlist.md` (and to `STREAMING_HOSTS` in `src/main/network.mjs`) only if it is a YouTube or Podbean streaming host.
+7. With the router allowlist active (section 5): videos, thumbnails and podcasts still work. If anything fails, note the host in the router log and add it to `network-allowlist.md` (and to `STREAMING_HOSTS` in `src/main/network.cjs`) only if it is a YouTube or Podbean streaming host.
 8. Cmd+Option+Shift+Q leaves the app; it reopens about 10 seconds later. Restart the Mac: the app opens by itself after automatic login.
