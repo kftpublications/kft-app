@@ -71,7 +71,9 @@ function htmlToBlocks(html) {
       if (m[1][0] === 'Y') { out.push({ t: 'yt', id: m[1].slice(1) }); continue; }
       t = m[1] === 'H' ? 'h' : m[1] === 'S' ? 'src' : 'li';
     }
-    const x = line.replace(/[\u0001\u0002]/g, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/\s+/g, ' ').trim();
+    const x = line.replace(/[\u0001\u0002]/g, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+      // icon-font glyphs (Divi share buttons: Facebook, X, email) are private-use characters that show as empty boxes
+      .replace(/[\ue000-\uf8ff]/g, '').replace(/\s+/g, ' ').trim();
     if (!x || /^[\s\-–—·•|]*$/.test(x)) continue;
     out.push({ t: inQ && t === 'p' ? 'q' : t, x });
   }
@@ -374,10 +376,12 @@ async function buildData(io, { mode = 'full', prev = null, since = null } = {}) 
     const kind = it.kind || classify(it);
     if (!kind) { delete it._raw; continue; }
     if (it._raw !== undefined) {
-      const blocks = tidyBlocks(htmlToBlocks(it._raw));
+      let blocks = tidyBlocks(htmlToBlocks(it._raw));
       delete it._raw;
       // drop a leading heading identical to the title
       if (blocks[0]?.t === 'h' && blocks[0].x.replace(/^Krishnamurti:\s*/i, '') === it.title) blocks.shift();
+      // on the 15-quotes pages a book title set as a heading (Krishnamurti’s Notebook) is the quote's source line, like "Krishnamurti, …"
+      if (kind === 'quotes') blocks = blocks.map((b) => (b.t === 'h' && b.x && b.x.length < 110 ? { t: 'src', x: b.x } : b));
       if (!blocks.some((b) => b.t !== 'h' && b.x && b.x.length > 40)) { warn.push('empty page body: ' + it.slug); continue; }
       it.kind = kind; it.words = blocks.reduce((n, b) => n + (b.x ? b.x.split(' ').length : 0), 0);
       bodies.set(it.id, blocks);

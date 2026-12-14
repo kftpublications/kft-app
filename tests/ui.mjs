@@ -433,6 +433,9 @@ for (const vp of VPS) {
   ok(`${tag} article body renders`, (await page.locator('.prose p').count()) > 3);
   await borderCheck(page, `${tag} article`);
   await layoutCheck(page, `${tag} article`); await shot(page, `read-article-${tag}`);
+  await go(page, '#/read/p76451'); await page.waitForSelector('.prose p:not(.muted)');
+  { const r = await page.evaluate(() => { const m = document.querySelector('main'); return { pua: /[\ue000-\uf8ff]/.test(m.textContent), emptyP: [...m.querySelectorAll('.prose p')].filter((p) => !p.textContent.trim()).length, hNotebook: [...m.querySelectorAll('.prose h2, .prose h3')].filter((e) => /Notebook/.test(e.textContent)).length }; });
+    ok(`${tag} quotes page: no icon-font boxes, no empty paragraphs, book titles shown as sources`, !r.pua && r.emptyP === 0 && r.hNotebook === 0, JSON.stringify(r)); }
   await go(page, '#/read/transcripts');
   await page.locator('#main input[type=search]').fill('San Diego 1974');
   await page.waitForTimeout(400);
