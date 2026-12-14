@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://i.ytimg.com https://*.podbean.com; media-src 'self' https://*.podbean.com https://mcdn.podbean.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Krishnamurti Foundation</title>
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Sections">
+      <a class="brand" href="#/home" aria-label="Krishnamurti Foundation Trust, home">
+        <img src="img/kft-logo.png" alt="Krishnamurti Foundation Trust" width="176" height="32">
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="#/home" data-nav="home">Home</a>
+        <a href="#/topics" data-nav="topics">Topics</a>
+        <a href="#/watch" data-nav="watch">Watch</a>
+        <a href="#/listen" data-nav="listen">Listen</a>
+        <a href="#/read" data-nav="read">Read</a>
+        <a href="#/saved" data-nav="saved">Saved</a>
+      </nav>
+      <div class="side-foot">
+        <p id="data-status" class="small muted" aria-live="polite"></p>
+        <a href="#/about" class="small">About this app</a>
+      </div>
+    </aside>
+    <div class="main-col">
+      <header class="topbar">
+        <form class="search" role="search" id="search-form">
+          <label for="q" class="visually-hidden">Search everything</label>
+          <input id="q" type="search" placeholder="Search talks, videos, podcasts, articles, transcripts, topics" autocomplete="off" spellcheck="false">
+          <kbd class="hint" aria-hidden="true">/</kbd>
+        </form>
+      </header>
+      <main id="main" tabindex="-1"></main>
+    </div>
+  </div>
+  <section id="player" class="player" aria-label="Audio player" hidden>
+    <img id="pl-art" alt="" width="56" height="56">
+    <div class="pl-meta">
+      <div id="pl-title" class="pl-title"></div>
+      <div id="pl-sub" class="pl-sub muted"></div>
+    </div>
+    <div class="pl-controls">
+      <button id="pl-back" class="icon-btn" aria-label="Back 15 seconds" title="Back 15 s">−15</button>
+      <button id="pl-play" class="play-btn" aria-label="Play">▶</button>
+      <button id="pl-fwd" class="icon-btn" aria-label="Forward 30 seconds" title="Forward 30 s">+30</button>
+    </div>
+    <div class="pl-seek">
+      <span id="pl-cur" class="tnum">0:00</span>
+      <input id="pl-range" type="range" min="0" max="1000" value="0" aria-label="Position">
+      <span id="pl-dur" class="tnum">0:00</span>
+    </div>
+    <button id="pl-speed" class="icon-btn" aria-label="Playback speed">1×</button>
+    <button id="pl-close" class="icon-btn" aria-label="Close player">✕</button>
+    <audio id="audio" preload="metadata"></audio>
+  </section>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

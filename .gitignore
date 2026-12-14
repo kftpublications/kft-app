@@ -1,0 +1,8 @@
+node_modules/
+dist/
+cache/
+ref/
+tests/last-results*.json
+*.part
+.DS_Store
+shots/

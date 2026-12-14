@@ -1,0 +1,93 @@
+{
+ "version": 1,
+ "generatedAt": "2026-12-14T00:33:45Z",
+ "topics": {
+  "topics": 252,
+  "featured": 10,
+  "items": 1452,
+  "itemsByType": {
+   "episode": 245,
+   "video": 553,
+   "read": 620,
+   "audio": 31,
+   "link": 3
+  },
+  "unresolvedLinks": 3
+ },
+ "watch": {
+  "extracts": 1858,
+  "shorts": 31,
+  "full": 576,
+  "documentaries": 19,
+  "subtitled": 1975,
+  "subtitledOtherLanguages": 827
+ },
+ "listen": {
+  "audioOnly": 958,
+  "uoc": 307,
+  "collection": 319,
+  "podcastEpisodes": 626,
+  "rssAddedSinceSnapshot": 0
+ },
+ "read": {
+  "articles": 33,
+  "transcripts": 3074,
+  "extracts": 538,
+  "quotes": 92,
+  "total": 3737
+ },
+ "videosTotal": 3401,
+ "archive": {
+  "total": 3326,
+  "resolved": 3326,
+  "withFormat": 3326,
+  "withVideo": 3326,
+  "byFormat": {
+   "extract": 1797,
+   "full-video": 582,
+   "full-audio": 947,
+   "no-label": 0,
+   "unread": 0
+  },
+  "byGenre": {
+   "Discussion": {
+    "total": 760,
+    "resolved": 760
+   },
+   "Interview": {
+    "total": 40,
+    "resolved": 40
+   },
+   "Talk": {
+    "total": 1548,
+    "resolved": 1548
+   },
+   "Seminar": {
+    "total": 192,
+    "resolved": 192
+   },
+   "Question & Answer": {
+    "total": 425,
+    "resolved": 425
+   },
+   "Film": {
+    "total": 57,
+    "resolved": 57
+   },
+   "Dialogue": {
+    "total": 288,
+    "resolved": 288
+   },
+   "Extracts": {
+    "total": 13,
+    "resolved": 13
+   },
+   "none": {
+    "total": 3,
+    "resolved": 3
+   }
+  }
+ },
+ "flags": 0,
+ "warnings": 0
+}

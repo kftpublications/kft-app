@@ -1,0 +1,692 @@
+// Krishnamurti Foundation desktop app (renderer). Vanilla JS, no third-party code.
+// All feed/site text is inserted with textContent (never innerHTML), so it is always escaped.
+
+const $ = (s, el = document) => el.querySelector(s);
+const bridge = window.kft || null; // Electron preload bridge (absent when the UI runs in a plain browser)
+
+// ---------- DOM helper ----------
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'style') el.style.cssText = v;
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return el;
+}
+const frag = (...kids) => { const f = document.createDocumentFragment(); for (const k of kids.flat(Infinity)) if (k) f.append(k); return f; };
+
+// ---------- formatting ----------
+const ymd = (s) => (String(s || '').match(/\d{4}-\d{2}-\d{2}/) || [null])[0];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function fmtDate(s, short) { const d = ymd(s); if (!d) return ''; const [y, m, dd] = d.split('-').map(Number); if (m === 1 && dd === 1) return String(y); return `${dd} ${short ? MONTHS[m - 1].slice(0, 3) : MONTHS[m - 1]} ${y}`; }
+const fmtDur = (sec) => { if (!sec && sec !== 0) return ''; sec = Math.round(sec); const hh = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60), ss = sec % 60; return hh ? `${hh}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${mm}:${String(ss).padStart(2, '0')}`; };
+const fmtMins = (sec) => (sec ? (sec >= 3600 ? `${Math.floor(sec / 3600)} h ${Math.round((sec % 3600) / 60)} min` : `${Math.round(sec / 60)} min`) : '');
+const nf = new Intl.NumberFormat('en-GB');
+const langName = (() => { let dn = null; try { dn = new Intl.DisplayNames(['en'], { type: 'language' }); } catch {} return (c) => { try { return (dn && dn.of(c)) || c; } catch { return c; } }; })();
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'");
+const thumb = (id, q = 'mqdefault') => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/${q}.jpg`;
+const ytWatch = (id) => `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
+
+// ---------- data ----------
+const D = { catalog: null, podcasts: null, topics: null, read: null, coverage: null, shardCache: new Map() };
+const IDX = {};
+async function getJSON(path) { const r = await fetch(path, { cache: 'no-cache' }); if (!r.ok) throw new Error(path + ' ' + r.status); return r.json(); }
+async function loadAll() {
+  const [catalog, podcasts, topics, read, coverage] = await Promise.all(['data/catalog.json', 'data/podcasts.json', 'data/topics.json', 'data/read-index.json', 'data/coverage.json'].map(getJSON));
+  Object.assign(D, { catalog, podcasts, topics, read, coverage });
+  D.shardCache.clear();
+  buildIndexes();
+}
+function buildIndexes() {
+  const g = D.catalog.genres || {};
+  IDX.video = new Map(D.catalog.videos.map((v) => [v.id, v]));
+  IDX.genreName = (v) => (v.g || []).map((x) => g[x]).filter(Boolean);
+  IDX.isAudioOnly = (v) => !v.hidden && (v.fm === 'full-audio' || (v.k === 'audio' && v.kind !== 'extract'));
+  IDX.isFull = (v) => !v.hidden && v.kind === 'full' && !IDX.isAudioOnly(v);
+  IDX.isDoc = (v) => !v.hidden && v.fm === 'full-video' && (v.g || []).some((x) => /^film$/i.test(g[x] || ''));
+  IDX.isSub = (v) => !v.hidden && Array.isArray(v.cl) && v.cl.length > 0 && !IDX.isAudioOnly(v);
+  IDX.isExtract = (v) => !v.hidden && (v.kind === 'extract' || v.kind === 'short');
+  const vids = D.catalog.videos.filter((v) => !v.hidden);
+  IDX.watch = {
+    extracts: vids.filter(IDX.isExtract),
+    full: vids.filter(IDX.isFull),
+    documentaries: vids.filter(IDX.isDoc),
+    subtitles: vids.filter(IDX.isSub),
+  };
+  IDX.audioOnly = vids.filter(IDX.isAudioOnly);
+  IDX.episode = new Map();
+  for (const s of Object.values(D.podcasts.shows)) for (const e of s.episodes) IDX.episode.set(e.key, e);
+  IDX.readItem = new Map(D.read.items.map((i) => [i.id, i]));
+  IDX.readBySlug = new Map(D.read.items.map((i) => [i.slug, i]));
+  IDX.readKind = (k) => D.read.items.filter((i) => i.kind === k);
+  IDX.topic = new Map(D.topics.topics.map((t) => [t.id, t]));
+  IDX.topicsByRef = new Map();
+  for (const t of D.topics.topics) for (const it of t.items) { const k = (it.type === 'video' || it.type === 'audio' ? 'v:' : it.type === 'episode' ? 'e:' : 'r:') + (it.ref || it.url); if (!IDX.topicsByRef.has(k)) IDX.topicsByRef.set(k, []); IDX.topicsByRef.get(k).push(t); }
+  IDX.search = null; // built lazily
+}
+const sortDate = (v) => ymd(v.d) || ymd(v.r) || '';
+const byNewest = (a, b) => sortDate(b).localeCompare(sortDate(a));
+
+async function readBody(item) {
+  if (!item?.sh) return null;
+  if (!D.shardCache.has(item.sh)) D.shardCache.set(item.sh, (async () => {
+    const r = await fetch(`data/read/${item.sh}.json.gz`);
+    if (!r.ok) throw new Error('shard ' + item.sh);
+    const ds = r.body.pipeThrough(new DecompressionStream('gzip'));
+    return JSON.parse(await new Response(ds).text());
+  })());
+  const shard = await D.shardCache.get(item.sh);
+  return shard[item.id] || null;
+}
+
+// ---------- saved items (local only) ----------
+const SAVED_KEY = 'kft.saved.v1';
+const saved = { list: JSON.parse(localStorage.getItem(SAVED_KEY) || '[]') };
+const savedKey = (type, ref) => type + ':' + ref;
+const isSaved = (type, ref) => saved.list.some((s) => savedKey(s.type, s.ref) === savedKey(type, ref));
+function persistSaved() { localStorage.setItem(SAVED_KEY, JSON.stringify(saved.list)); }
+async function toggleSave(type, ref, title) {
+  const k = savedKey(type, ref);
+  const i = saved.list.findIndex((s) => savedKey(s.type, s.ref) === k);
+  if (i >= 0) {
+    saved.list.splice(i, 1); persistSaved();
+    if (type === 'episode' && bridge?.removeDownload) await bridge.removeDownload(ref).catch(() => {});
+    toast('Removed from Saved'); return false;
+  }
+  saved.list.unshift({ type, ref, title, at: Date.now() }); persistSaved();
+  if (type === 'episode' && bridge?.download) {
+    const e = IDX.episode.get(ref);
+    toast('Saved. Downloading the episode for offline listening…');
+    bridge.download(ref, e.audio).then((ok) => toast(ok ? 'Episode downloaded: available offline' : 'Saved, but the download failed. It will stream when online.')).catch(() => toast('Saved, but the download failed.'));
+  } else toast(type === 'video' ? 'Saved. Videos play from YouTube, so they need a connection.' : 'Saved. Available offline.');
+  return true;
+}
+function saveButton(type, ref, title) {
+  const b = h('button', { class: 'btn', 'aria-pressed': isSaved(type, ref) ? 'true' : 'false' }, isSaved(type, ref) ? 'Saved' : 'Save');
+  b.addEventListener('click', async () => { const on = await toggleSave(type, ref, title); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.textContent = on ? 'Saved' : 'Save'; });
+  return b;
+}
+const recent = { push(type, ref) { const k = 'kft.recent.v1'; let l = JSON.parse(localStorage.getItem(k) || '[]').filter((x) => !(x.type === type && x.ref === ref)); l.unshift({ type, ref }); localStorage.setItem(k, JSON.stringify(l.slice(0, 24))); }, list() { return JSON.parse(localStorage.getItem('kft.recent.v1') || '[]'); } };
+
+// ---------- toast ----------
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3800); }
+
+// ---------- cards ----------
+function videoMeta(v) { return [v.pl, fmtDate(v.r, true) || fmtDate(v.d, true)].filter(Boolean).join(' · '); }
+function videoBadge(v) { return v.kind === 'short' ? 'Short' : IDX.isAudioOnly(v) ? 'Audio' : IDX.isDoc(v) ? 'Film' : v.kind === 'extract' ? 'Extract' : v.kind === 'full' ? 'Full' : null; }
+function thumbEl(id, alt = '', label = '') {
+  const wrap = h('div', { class: 'thumb' });
+  const img = h('img', { src: thumb(id), alt, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+  img.addEventListener('error', () => { wrap.classList.add('ph'); img.remove(); wrap.prepend(h('span', { class: 'ph-text', text: 'Image needs a connection' })); }, { once: true });
+  wrap.append(img);
+  if (label) wrap.append(h('span', { class: 'badge', text: label }));
+  return wrap;
+}
+function videoCard(v) {
+  return h('a', { class: 'card', href: `#/video/${encodeURIComponent(v.id)}` }, thumbEl(v.id, '', videoBadge(v)), h('div', { class: 't', text: v.t }), h('div', { class: 'm', text: videoMeta(v) }));
+}
+function showArt(show) { return `data/img/podcast-${show}.jpg`; }
+function episodeRow(e) {
+  const show = D.podcasts.shows[e.show];
+  return h('a', { class: 'row', href: `#/episode/${encodeURIComponent(e.key)}` },
+    h('img', { class: 'art', src: showArt(e.show), alt: '', loading: 'lazy' }),
+    h('div', null, h('div', { class: 't', text: e.t }), h('div', { class: 'm', text: [show.key === 'uoc' ? 'Urgency of Change' : 'The Krishnamurti Collection', e.n ? 'Ep. ' + e.n : '', fmtDate(e.date, true)].filter(Boolean).join(' · ') })),
+    h('div', { class: 'side tnum', text: fmtMins(e.dur) }));
+}
+function audioRow(v) {
+  return h('a', { class: 'row', href: `#/video/${encodeURIComponent(v.id)}` },
+    h('img', { class: 'art', src: thumb(v.id, 'default'), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: (e) => { e.target.removeAttribute('src'); } }),
+    h('div', null, h('div', { class: 't', text: v.t }), h('div', { class: 'm', text: [IDX.genreName(v).join(', '), videoMeta(v)].filter(Boolean).join(' · ') })),
+    h('div', { class: 'side', text: 'YouTube audio' }));
+}
+const KIND_LABEL = { article: 'Article', transcript: 'Transcript', extract: 'Book extract', quotes: 'Quotes' };
+function readRow(it) {
+  const meta = [it.source, it.place, fmtDate(it.rec, true) || '', it.words ? `${Math.max(1, Math.round(it.words / 230))} min read` : ''].filter(Boolean).join(' · ');
+  return h('a', { class: 'row noart', href: `#/read/${encodeURIComponent(it.id)}` },
+    h('div', null, h('div', { class: 't' }, h('span', { class: 'kind', text: KIND_LABEL[it.kind] || it.kind }), it.title), h('div', { class: 'm', text: meta })),
+    h('div', { class: 'side' }));
+}
+
+// ---------- paged list with filters ----------
+function pagedList(container, items, render, { page = 60, gridClass = 'grid' } = {}) {
+  const grid = h('div', { class: gridClass, 'data-grid': '' });
+  const more = h('button', { class: 'btn load-more' });
+  let shown = 0;
+  function step() {
+    const next = items.slice(shown, shown + page);
+    grid.append(...next.map(render));
+    shown += next.length;
+    more.hidden = shown >= items.length;
+    more.textContent = `Show more (${nf.format(items.length - shown)} left)`;
+  }
+  more.addEventListener('click', () => { const first = shown; step(); const el = grid.children[first]; if (el) el.focus(); });
+  container.append(grid, more);
+  if (!items.length) grid.replaceWith(h('div', { class: 'empty', text: 'Nothing matches these filters.' }));
+  step();
+}
+function filterBar({ placeholder, onChange, selects = [], countEl }) {
+  const input = h('input', { type: 'search', placeholder, 'aria-label': placeholder });
+  const bar = h('div', { class: 'filters' }, input, ...selects.map((s) => h('label', null, h('span', { class: 'visually-hidden', text: s.label }), s.el)), countEl);
+  let t; input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(onChange, 150); });
+  for (const s of selects) s.el.addEventListener('change', onChange);
+  return { bar, input };
+}
+function select(label, options, value) {
+  const el = h('select', { 'aria-label': label }, ...options.map(([v, t]) => h('option', { value: v, selected: v === value ? true : null, text: t })));
+  return { label, el };
+}
+const matchAll = (hay, q) => { const toks = norm(q).split(/\s+/).filter(Boolean); if (!toks.length) return true; const s = norm(hay); return toks.every((t) => s.includes(t)); };
+
+// ---------- views ----------
+const view = {};
+function head(title, count, lede) {
+  return h('div', { class: 'page-head' }, h('div', null, h('h1', { text: title }), lede ? h('p', { class: 'lede muted', text: lede }) : null), count != null ? h('div', { class: 'count', text: count }) : null);
+}
+function sectionHead(title, href, linkText = 'See all') { return h('div', { class: 'section-head' }, h('h2', { text: title }), href ? h('a', { class: 'more', href, text: linkText }) : null); }
+
+view.home = () => {
+  const c = D.coverage;
+  const latestVideos = [...IDX.watch.extracts, ...IDX.watch.full].filter((v) => v.d).sort(byNewest).slice(0, 8);
+  const latestEps = [...D.podcasts.shows.uoc.episodes.slice(0, 3), ...D.podcasts.shows.collection.episodes.slice(0, 3)].sort((a, b) => String(ymd(b.date)).localeCompare(String(ymd(a.date))));
+  const featured = D.topics.topics.filter((t) => t.featured);
+  const rec = recent.list().map(resolveRef).filter(Boolean).slice(0, 6);
+  const tiles = h('div', { class: 'tile-grid' },
+    tile('#/topics', 'Topics', `${nf.format(c.topics.topics)} topics · ${nf.format(c.topics.items)} items`),
+    tile('#/watch', 'Watch', `${nf.format(c.watch.extracts)} extracts · ${nf.format(c.watch.full)} full-length · ${nf.format(c.watch.documentaries)} films`),
+    tile('#/listen', 'Listen', `${nf.format(c.listen.audioOnly)} audio talks · ${nf.format(c.listen.podcastEpisodes)} podcast episodes`),
+    tile('#/read', 'Read', `${nf.format(c.read.articles)} articles · ${nf.format(c.read.transcripts)} transcripts · ${nf.format(c.read.extracts)} book extracts`));
+  return frag(
+    h('div', { class: 'page-head' }, h('div', null, h('h1', { text: 'Krishnamurti Foundation' }), h('p', { class: 'lede muted', text: 'Talks, dialogues, films, podcasts and writings of J. Krishnamurti from the Krishnamurti Foundation Trust.' })), null),
+    tiles,
+    rec.length ? h('section', { class: 'section' }, sectionHead('Continue', null), h('div', { class: 'grid rows' }, rec.map((r) => r.row()))) : null,
+    h('section', { class: 'section' }, sectionHead('Key Topics', '#/topics', 'All topics'), h('div', { class: 'featured-grid' }, featured.map((t) => h('a', { href: `#/topics/${encodeURIComponent(t.id)}` }, h('h3', { text: t.name }), h('div', { class: 'm small muted', text: `${t.items.length} items` }))))),
+    h('section', { class: 'section' }, sectionHead('Latest videos', '#/watch'), h('div', { class: 'grid', 'data-grid': '' }, latestVideos.map(videoCard))),
+    h('section', { class: 'section' }, sectionHead('Latest podcast episodes', '#/listen'), h('div', { class: 'grid rows' }, latestEps.map(episodeRow))),
+    h('section', { class: 'section' }, sectionHead('Articles', '#/read/articles'), h('div', { class: 'grid rows' }, IDX.readKind('article').slice(0, 6).map(readRow))),
+  );
+  function tile(href, t, m) { return h('a', { class: 'tile', href }, h('h2', { text: t }), h('div', { class: 'm', text: m })); }
+};
+
+function resolveRef(r) {
+  if (r.type === 'video') { const v = IDX.video.get(r.ref); return v && { title: v.t, row: () => (IDX.isAudioOnly(v) ? audioRow(v) : h('a', { class: 'row', href: `#/video/${encodeURIComponent(v.id)}` }, h('img', { class: 'art', src: thumb(v.id, 'default'), alt: '', referrerpolicy: 'no-referrer' }), h('div', null, h('div', { class: 't', text: v.t }), h('div', { class: 'm', text: ['Video', videoMeta(v)].filter(Boolean).join(' · ') })), h('div', { class: 'side' }))) }; }
+  if (r.type === 'episode') { const e = IDX.episode.get(r.ref); return e && { title: e.t, row: () => episodeRow(e) }; }
+  if (r.type === 'read') { const it = IDX.readItem.get(r.ref); return it && { title: it.title, row: () => readRow(it) }; }
+  if (r.type === 'topic') { const t = IDX.topic.get(r.ref); return t && { title: t.name, row: () => h('a', { class: 'row noart', href: `#/topics/${encodeURIComponent(t.id)}` }, h('div', null, h('div', { class: 't' }, h('span', { class: 'kind', text: 'Topic' }), t.name), h('div', { class: 'm', text: `${t.items.length} items` })), h('div')) }; }
+  return null;
+}
+
+// Topics
+view.topics = () => {
+  const ts = D.topics.topics;
+  const featured = ts.filter((t) => t.featured);
+  const letters = {};
+  for (const t of ts) { const L = (norm(t.name).replace(/[^a-z0-9]/g, '')[0] || '#').toUpperCase(); (letters[L] ||= []).push(t); }
+  for (const L in letters) letters[L].sort((a, b) => norm(a.name).replace(/[^a-z0-9 ]/g, '').localeCompare(norm(b.name).replace(/[^a-z0-9 ]/g, '')));
+  const keys = Object.keys(letters).sort();
+  const filter = h('input', { type: 'search', placeholder: 'Filter topics', 'aria-label': 'Filter topics' });
+  const idx = h('div', { class: 'topic-index' });
+  function renderIdx() {
+    idx.replaceChildren();
+    for (const L of keys) {
+      const list = letters[L].filter((t) => matchAll(t.name, filter.value));
+      if (!list.length) continue;
+      idx.append(h('div', { class: 'letter', id: 'L-' + L }, h('h3', { text: L }), list.map((t) => h('a', { href: `#/topics/${encodeURIComponent(t.id)}` }, t.name, h('span', { class: 'n', text: String(t.items.length) })))));
+    }
+    if (!idx.children.length) idx.append(h('div', { class: 'empty', text: 'No topic matches.' }));
+  }
+  filter.addEventListener('input', renderIdx);
+  renderIdx();
+  return frag(
+    head('Topics', `${nf.format(ts.length)} topics · ${nf.format(D.coverage.topics.items)} items`, 'The Key Topics and the Index of Topics from kfoundation.org, with their videos, audios, podcasts, texts, articles and quotes.'),
+    h('section', null, h('div', { class: 'label', style: 'margin-bottom:10px', text: 'Key Topics' }), h('div', { class: 'featured-grid' }, featured.map((t) => h('a', { href: `#/topics/${encodeURIComponent(t.id)}` }, h('h3', { text: t.name }), h('div', { class: 'small muted', text: `${t.featured.length} passages · ${t.items.length} items` }))))),
+    h('section', { class: 'section' }, sectionHead('Index of Topics', null), h('div', { class: 'filters' }, filter), h('nav', { class: 'az', 'aria-label': 'Jump to letter' }, keys.map((L) => h('a', { href: '#L-' + L, 'data-jump': 'L-' + L, text: L }))), idx),
+  );
+};
+const ITEM_GROUPS = [['VIDEO', 'Videos'], ['AUDIO', 'Audio'], ['PODCAST', 'Podcast'], ['TEXT', 'Texts'], ['ARTICLE', 'Articles'], ['QUOTES', 'Quotes']];
+view.topic = (id) => {
+  const t = IDX.topic.get(id);
+  if (!t) return notFound();
+  recent.push('topic', id);
+  const out = [head(t.name, `${t.items.length} items`), h('div', { class: 'actions' }, saveButton('topic', t.id, t.name), h('a', { class: 'btn', href: `https://kfoundation.org/topics/#${encodeURIComponent(t.id)}`, 'data-external': '', text: 'Open on kfoundation.org' }))];
+  if (t.featured) {
+    const g = h('section', { class: 'group' }, h('span', { class: 'label', text: 'Key Topic' }));
+    for (const s of t.featured) {
+      const yt = s.blocks.find((b) => b.t === 'yt');
+      if (yt) { const v = IDX.video.get(yt.id); g.append(h('details', { class: 'passage' }, h('summary', null, h('span', { class: 'label', text: s.title })), h('div', { class: 'passage-body' }, h('div', { class: 'grid' }, videoCard(v || { id: yt.id, t: s.title.replace(/^Video:\s*/i, ''), kind: 'unknown' }))))); continue; }
+      g.append(h('details', { class: 'passage' }, h('summary', null, h('span', { class: 'label', text: s.title })), h('div', { class: 'passage-body prose' }, renderBlocks(s.blocks))));
+    }
+    out.push(g);
+  }
+  for (const [lab, name] of ITEM_GROUPS) {
+    const items = t.items.filter((i) => (i.label || '').toUpperCase() === lab);
+    if (!items.length) continue;
+    const g = h('section', { class: 'group' }, h('span', { class: 'label', text: `${name} · ${items.length}` }));
+    if (lab === 'VIDEO') g.append(h('div', { class: 'grid', 'data-grid': '' }, items.map((i) => videoCard(IDX.video.get(i.ref) || { id: i.ref, t: i.title, kind: 'unknown' }))));
+    else g.append(h('div', { class: 'grid rows' }, items.map(topicItemRow)));
+    out.push(g);
+  }
+  const other = t.items.filter((i) => !ITEM_GROUPS.some(([l]) => l === (i.label || '').toUpperCase()));
+  if (other.length) out.push(h('section', { class: 'group' }, h('span', { class: 'label', text: 'More' }), h('div', { class: 'grid rows' }, other.map(topicItemRow))));
+  return frag(out);
+};
+function topicItemRow(i) {
+  if (i.type === 'episode') { const e = IDX.episode.get(i.ref); if (e) return episodeRow(e); }
+  if (i.type === 'audio' || i.type === 'video') { const v = IDX.video.get(i.ref); if (v) return audioRow(v); return h('a', { class: 'row noart', href: `#/video/${encodeURIComponent(i.ref)}` }, h('div', null, h('div', { class: 't', text: i.title }), h('div', { class: 'm', text: 'YouTube' })), h('div')); }
+  if (i.type === 'read') { const it = IDX.readItem.get(i.ref); if (it) return readRow(it); }
+  return h('a', { class: 'row noart', href: i.url, 'data-external': '' }, h('div', null, h('div', { class: 't' }, h('span', { class: 'kind', text: i.label || 'Link' }), i.title), h('div', { class: 'm', text: 'Opens on kfoundation.org' })), h('div'));
+}
+
+// Watch
+const WATCH_TABS = [['extracts', 'Extracts'], ['full', 'Full-length videos'], ['documentaries', 'Documentaries'], ['subtitles', 'Subtitles']];
+const WATCH_LEDE = {
+  extracts: 'Short extracts from talks and dialogues, as labelled “Video extract” on kfoundation.org, plus YouTube Shorts.',
+  full: 'Complete talks, discussions, dialogues and seminars, as labelled “Full video” on kfoundation.org.',
+  documentaries: 'Full-length films from the kfoundation.org archive genre “Film”: documentaries, historical footage and filmed series.',
+  subtitles: 'Videos with subtitles, using the caption languages that kfoundation.org lists on each media page.',
+};
+view.watch = (tab = 'extracts', params) => {
+  if (!IDX.watch[tab]) tab = 'extracts';
+  const all = IDX.watch[tab];
+  const genres = [...new Set(all.flatMap((v) => IDX.genreName(v)))].sort();
+  const sortSel = select('Sort', [['new', 'Newest first'], ['old', 'Oldest recordings first'], ['az', 'Title A–Z']], params.get('sort') || 'new');
+  const genreSel = select('Genre', [['', 'All genres'], ...genres.map((g) => [g, g])], params.get('genre') || '');
+  const countEl = h('span', { class: 'result-n' });
+  const list = h('div');
+  let lang = params.get('lang') || '';
+  const langs = tab === 'subtitles' ? countLangs(all) : null;
+  const chips = langs ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Subtitle language' }, h('button', { class: 'chip', 'aria-pressed': lang ? 'false' : 'true', 'data-lang': '', text: `Any language (${nf.format(all.length)})` }), langs.map(([c, n]) => h('button', { class: 'chip', 'aria-pressed': lang === c ? 'true' : 'false', 'data-lang': c, text: `${langName(c)} (${nf.format(n)})` }))) : null;
+  if (chips) chips.addEventListener('click', (e) => { const b = e.target.closest('[data-lang]'); if (!b) return; lang = b.dataset.lang; for (const c of chips.children) c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); apply(); });
+  const fb = filterBar({ placeholder: 'Filter by title, place or year', onChange: apply, selects: [genreSel, sortSel], countEl });
+  function apply() {
+    const q = fb.input.value, g = genreSel.el.value, s = sortSel.el.value;
+    let items = all.filter((v) => (!g || IDX.genreName(v).includes(g)) && (!lang || (v.cl || []).includes(lang)) && matchAll(`${v.t} ${v.pl || ''} ${ymd(v.r) || ''} ${ymd(v.d) || ''}`, q));
+    if (s === 'new') items.sort(byNewest);
+    else if (s === 'old') items.sort((a, b) => (ymd(a.r) || ymd(a.d) || '9999').localeCompare(ymd(b.r) || ymd(b.d) || '9999'));
+    else items.sort((a, b) => a.t.localeCompare(b.t, 'en', { sensitivity: 'base' }));
+    countEl.textContent = `${nf.format(items.length)} of ${nf.format(all.length)}`;
+    list.replaceChildren();
+    pagedList(list, items, (v) => (tab === 'subtitles' ? subtitledCard(v) : videoCard(v)), { page: 60 });
+  }
+  apply();
+  return frag(head('Watch', `${nf.format(all.length)} ${WATCH_TABS.find((t) => t[0] === tab)[1].toLowerCase()}`, WATCH_LEDE[tab]), tabs('watch', WATCH_TABS, tab, (k) => IDX.watch[k].length), fb.bar, chips, list);
+};
+function countLangs(vs) { const m = new Map(); for (const v of vs) for (const c of v.cl || []) m.set(c, (m.get(c) || 0) + 1); return [...m.entries()].sort((a, b) => b[1] - a[1] || langName(a[0]).localeCompare(langName(b[0]))); }
+function subtitledCard(v) { const c = videoCard(v); const langs = (v.cl || []).map(langName); c.append(h('div', { class: 'm', text: `Subtitles: ${langs.slice(0, 5).join(', ')}${langs.length > 5 ? ` +${langs.length - 5} more` : ''}` })); return c; }
+function tabs(base, list, current, countOf) {
+  return h('nav', { class: 'tabs', 'aria-label': 'Sub-sections' }, list.map(([k, t]) => h('a', { href: `#/${base}/${k}`, 'aria-current': k === current ? 'page' : null }, t, countOf ? h('span', { class: 'n', text: nf.format(countOf(k)) }) : null)));
+}
+
+view.video = (id) => {
+  const v = IDX.video.get(id) || null;
+  const title = v ? v.t : 'Video';
+  recent.push('video', id);
+  const wrap = h('div', { class: 'video-wrap' });
+  const poster = h('img', { class: 'poster', src: thumb(id, 'hqdefault'), alt: '', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() });
+  const start = h('button', { class: 'start', 'aria-label': `Play ${title}` }, h('span', { text: '▶  Play video' }));
+  wrap.append(poster, start);
+  start.addEventListener('click', () => playVideo(wrap, id, title));
+  const facts = h('dl', { class: 'facts' });
+  const fact = (k, val) => { if (val) facts.append(h('dt', { text: k }), h('dd', null, val)); };
+  if (v) {
+    fact('Format', { extract: 'Video extract', 'full-video': 'Full video', 'full-audio': 'Full audio (no moving images)' }[v.fm] || (v.kind === 'short' ? 'YouTube Short' : v.kind === 'full' ? 'Full length' : v.kind === 'extract' ? 'Extract' : ''));
+    fact('Genre', IDX.genreName(v).join(', '));
+    fact('Place', v.pl);
+    fact('Recorded', fmtDate(v.r, 'full'));
+    fact('Published on YouTube', fmtDate(v.d, 'full'));
+    fact('Channel', { kft: 'Krishnamurti Foundation Trust', official: 'J. Krishnamurti – Official Channel' }[v.ch] || '');
+    fact('Subtitles', (v.cl || []).map(langName).join(', '));
+  }
+  const acts = h('div', { class: 'actions' }, saveButton('video', id, title), h('a', { class: 'btn', href: ytWatch(id), 'data-external': '', text: 'Open on YouTube' }));
+  if (v?.as) acts.append(h('a', { class: 'btn', href: `https://kfoundation.org/media/${encodeURIComponent(v.as)}/`, 'data-external': '', text: 'kfoundation.org page' }));
+  const tr = v?.tr && IDX.readBySlug.get(v.tr);
+  if (tr) acts.append(h('a', { class: 'btn primary', href: `#/read/${encodeURIComponent(tr.id)}`, text: 'Read transcript' }));
+  const full = v?.f && IDX.video.get(v.f);
+  const side = h('div', null, facts);
+  if (full) side.append(h('div', { class: 'section' }, h('div', { class: 'label', style: 'margin-bottom:8px', text: 'From the full video' }), videoCard(full)));
+  const topics = IDX.topicsByRef.get('v:' + id) || [];
+  if (topics.length) side.append(h('div', { class: 'section' }, h('div', { class: 'label', style: 'margin-bottom:6px', text: 'Topics' }), topics.map((t) => h('div', null, h('a', { href: `#/topics/${encodeURIComponent(t.id)}`, text: t.name })))));
+  return frag(
+    h('p', { class: 'kicker label', text: v && IDX.isAudioOnly(v) ? 'Listen · YouTube audio' : 'Watch' }),
+    h('h1', { class: 'video-title', text: title }),
+    wrap,
+    h('div', { class: 'detail' }, h('div', null, acts, h('p', { class: 'small muted', text: 'Video plays from YouTube and needs an internet connection. YouTube’s terms apply: https://www.youtube.com/t/terms' })), side),
+  );
+};
+function playVideo(wrap, id, title) {
+  if (!navigator.onLine) { wrap.append(h('div', { class: 'offline', text: 'You are offline. Videos play from YouTube, so they need an internet connection.' })); return; }
+  pauseAudio();
+  const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&playsinline=1&modestbranding=1`;
+  const f = h('iframe', { src, title: `YouTube video: ${title}`, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' });
+  wrap.replaceChildren(f);
+  f.focus();
+}
+
+// Listen
+const LISTEN_TABS = [['audio', 'Audio talks'], ['uoc', 'Urgency of Change'], ['collection', 'The Krishnamurti Collection']];
+view.listen = (tab = 'audio', params) => {
+  if (!LISTEN_TABS.some((t) => t[0] === tab)) tab = 'audio';
+  const countOf = (k) => (k === 'audio' ? IDX.audioOnly.length : D.podcasts.shows[k].count);
+  const countEl = h('span', { class: 'result-n' });
+  const list = h('div');
+  const out = [head('Listen', `${nf.format(IDX.audioOnly.length)} audio talks · ${nf.format(D.coverage.listen.podcastEpisodes)} podcast episodes`, 'Audio-only recordings on YouTube (labelled “Full audio” on kfoundation.org) and both Krishnamurti Foundation podcasts.'), tabs('listen', LISTEN_TABS, tab, countOf)];
+  if (tab === 'audio') {
+    const genres = [...new Set(IDX.audioOnly.flatMap((v) => IDX.genreName(v)))].sort();
+    const genreSel = select('Genre', [['', 'All genres'], ...genres.map((g) => [g, g])], '');
+    const sortSel = select('Sort', [['old', 'Oldest recordings first'], ['new', 'Newest recordings first'], ['az', 'Title A–Z']], 'new');
+    const fb = filterBar({ placeholder: 'Filter by title, place or year', onChange: apply, selects: [genreSel, sortSel], countEl });
+    function apply() {
+      let items = IDX.audioOnly.filter((v) => (!genreSel.el.value || IDX.genreName(v).includes(genreSel.el.value)) && matchAll(`${v.t} ${v.pl || ''} ${ymd(v.r) || ''}`, fb.input.value));
+      const s = sortSel.el.value; const key = (v) => ymd(v.r) || ymd(v.d) || '';
+      items.sort(s === 'az' ? (a, b) => a.t.localeCompare(b.t) : s === 'old' ? (a, b) => key(a).localeCompare(key(b)) : (a, b) => key(b).localeCompare(key(a)));
+      countEl.textContent = `${nf.format(items.length)} of ${nf.format(IDX.audioOnly.length)}`;
+      list.replaceChildren(); pagedList(list, items, audioRow, { page: 50, gridClass: 'grid rows' });
+    }
+    apply();
+    out.push(h('p', { class: 'notice', text: 'These recordings are on YouTube as audio with a still image. They play in the YouTube player and need a connection. For offline listening, save podcast episodes.' }), fb.bar, list);
+  } else {
+    const show = D.podcasts.shows[tab];
+    const playLatest = h('button', { class: 'btn primary', text: 'Play latest episode', onclick: () => playEpisode(show.episodes[0]) });
+    out.push(h('div', { class: 'show-head' }, h('img', { src: showArt(tab), alt: '' }), h('div', null, h('h2', { text: show.title }), h('p', { class: 'muted', text: `${nf.format(show.count)} episodes` }), h('div', { class: 'actions' }, playLatest, h('a', { class: 'btn', href: show.link, 'data-external': '', text: 'Podcast page' })))));
+    const opts = [['', 'All episodes']];
+    if (tab === 'collection') for (const s of show.series) opts.push([s.id, `${s.name} (${s.parts})`]);
+    const seriesSel = select('Series', opts, '');
+    const sortSel = select('Sort', [['new', 'Newest first'], ['old', 'Oldest first']], 'new');
+    const fb = filterBar({ placeholder: 'Filter episodes', onChange: apply, selects: tab === 'collection' ? [seriesSel, sortSel] : [sortSel], countEl });
+    function apply() {
+      let items = show.episodes.filter((e) => matchAll(`${e.t} ${e.theme || ''} ${e.series || ''} ${e.place || ''} ${e.year || ''}`, fb.input.value));
+      if (seriesSel.el.value) { const s = show.series.find((x) => x.id === seriesSel.el.value); const keys = new Set(s.episodes); items = items.filter((e) => keys.has(e.key)); items.sort((a, b) => s.episodes.indexOf(a.key) - s.episodes.indexOf(b.key)); }
+      else if (sortSel.el.value === 'old') items = items.slice().reverse();
+      countEl.textContent = `${nf.format(items.length)} of ${nf.format(show.count)}`;
+      list.replaceChildren(); pagedList(list, items, episodeRow, { page: 50, gridClass: 'grid rows' });
+    }
+    apply();
+    out.push(fb.bar, list);
+  }
+  return frag(out);
+};
+view.episode = (key) => {
+  const e = IDX.episode.get(key);
+  if (!e) return notFound();
+  recent.push('episode', key);
+  const show = D.podcasts.shows[e.show];
+  const desc = h('div', { class: 'desc' }, String(e.desc || '').split(/\n\s*\n/).filter(Boolean).map((p) => h('p', { text: p })));
+  const ch = (e.chapters || []).length ? h('section', { class: 'section' }, h('div', { class: 'label', style: 'margin-bottom:6px', text: 'Chapters' }), h('ol', { class: 'chapters' }, e.chapters.map((c) => h('li', null, h('button', { disabled: c.s == null ? true : null, onclick: () => { playEpisode(e, c.s); } }, h('span', { class: 'ct', text: c.s != null ? fmtDur(c.s) : '' }), h('span', null, h('strong', { text: c.t }), c.src ? h('div', { class: 'small muted', text: c.src }) : null)))))) : null;
+  const topics = IDX.topicsByRef.get('e:' + key) || [];
+  return frag(
+    h('p', { class: 'kicker label', text: show.title }),
+    h('div', { class: 'show-head' }, h('img', { src: showArt(e.show), alt: '' }), h('div', null,
+      h('h1', { text: e.t }),
+      h('p', { class: 'muted', text: [e.n ? 'Episode ' + e.n : '', fmtDate(e.date, 'full'), fmtMins(e.dur)].filter(Boolean).join(' · ') }),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', text: '▶ Play', onclick: () => playEpisode(e) }), saveButton('episode', key, e.t), h('a', { class: 'btn', href: e.link, 'data-external': '', text: 'Episode page' })))),
+    h('div', { class: 'detail' }, h('div', null, desc, ch), h('div', null, topics.length ? h('div', null, h('div', { class: 'label', style: 'margin-bottom:6px', text: 'Topics' }), topics.map((t) => h('div', null, h('a', { href: `#/topics/${encodeURIComponent(t.id)}`, text: t.name })))) : null)),
+  );
+};
+
+// Read
+const READ_TABS = [['articles', 'Articles', 'article'], ['transcripts', 'Transcripts', 'transcript'], ['extracts', 'Book extracts', 'extract'], ['quotes', 'Quotes', 'quotes']];
+view.read = (tab = 'articles', params) => {
+  const def = READ_TABS.find((t) => t[0] === tab) || READ_TABS[0];
+  tab = def[0];
+  const all = IDX.readKind(def[2]);
+  const countEl = h('span', { class: 'result-n' });
+  const list = h('div');
+  const sortOpts = tab === 'transcripts' ? [['old', 'Oldest recordings first'], ['new', 'Newest recordings first'], ['az', 'Title A–Z']] : [['site', 'As on kfoundation.org'], ['az', 'Title A–Z']];
+  const sortSel = select('Sort', sortOpts, sortOpts[0][0]);
+  const fb = filterBar({ placeholder: tab === 'transcripts' ? 'Filter by title, place or year' : 'Filter by title or book', onChange: apply, selects: [sortSel], countEl });
+  function apply() {
+    let items = all.filter((i) => matchAll(`${i.title} ${i.source || ''} ${i.place || ''} ${ymd(i.rec) || ''} ${i.slug}`, fb.input.value));
+    const s = sortSel.el.value; const k = (i) => ymd(i.rec) || '';
+    if (s === 'az') items = items.slice().sort((a, b) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }));
+    else if (s === 'old') items = items.slice().sort((a, b) => (k(a) || '9999').localeCompare(k(b) || '9999') || a.title.localeCompare(b.title));
+    else if (s === 'new') items = items.slice().sort((a, b) => k(b).localeCompare(k(a)));
+    countEl.textContent = `${nf.format(items.length)} of ${nf.format(all.length)}`;
+    list.replaceChildren(); pagedList(list, items, readRow, { page: 60, gridClass: 'grid rows' });
+  }
+  apply();
+  const c = D.coverage.read;
+  return frag(head('Read', `${nf.format(c.articles)} articles · ${nf.format(c.transcripts)} transcripts · ${nf.format(c.extracts)} book extracts · ${nf.format(c.quotes)} quote collections`, 'Articles, transcripts, book extracts and quotes from kfoundation.org. All of it is stored in the app and readable offline.'), tabs('read', READ_TABS, tab, (k) => IDX.readKind(READ_TABS.find((t) => t[0] === k)[2]).length), fb.bar, list);
+};
+view.reader = (id) => {
+  const it = IDX.readItem.get(id);
+  if (!it) return notFound();
+  recent.push('read', id);
+  const body = h('div', { class: 'prose', style: `--reader-size:${localStorage.getItem('kft.readerSize') || 20}px` }, h('p', { class: 'muted', text: 'Loading…' }));
+  readBody(it).then((blocks) => { body.replaceChildren(blocks ? renderBlocks(blocks, it.kind === 'transcript') : h('p', { text: 'This text could not be loaded.' })); }).catch(() => body.replaceChildren(h('p', { text: 'This text could not be loaded.' })));
+  const size = (d) => { const n = Math.min(28, Math.max(15, (Number(localStorage.getItem('kft.readerSize')) || 20) + d)); localStorage.setItem('kft.readerSize', n); body.style.setProperty('--reader-size', n + 'px'); };
+  const meta = [it.source, it.place, fmtDate(it.rec, 'full'), it.words ? `${nf.format(it.words)} words` : ''].filter(Boolean).join(' · ');
+  const acts = h('div', { class: 'actions' }, saveButton('read', id, it.title), h('a', { class: 'btn', href: it.url, 'data-external': '', text: 'Open on kfoundation.org' }), h('span', { class: 'reader-tools' }, h('button', { class: 'icon-btn', 'aria-label': 'Smaller text', onclick: () => size(-1), text: 'A−' }), h('button', { class: 'icon-btn', 'aria-label': 'Larger text', onclick: () => size(1), text: 'A+' })));
+  const vids = (it.v || []).map((x) => IDX.video.get(x)).filter(Boolean);
+  const fulls = vids.filter((v) => v.kind !== 'extract' && v.kind !== 'short');
+  const extracts = vids.filter((v) => v.kind === 'extract' || v.kind === 'short');
+  const main = fulls.find((v) => !IDX.isAudioOnly(v)) || fulls[0];
+  if (main) acts.append(h('a', { class: 'btn primary', href: `#/video/${encodeURIComponent(main.id)}`, text: IDX.isAudioOnly(main) ? 'Listen to the recording' : 'Watch the full video' }));
+  const more = [...fulls.filter((v) => v !== main), ...extracts];
+  const extractBox = more.length ? h('details', { class: 'passage' }, h('summary', null, h('span', { class: 'label', text: `${extracts.length && more.length === extracts.length ? 'Video extracts from this recording' : 'More videos of this recording'} · ${more.length}` })), h('div', { class: 'passage-body' }, h('div', { class: 'grid', 'data-grid': '' }, more.map(videoCard)))) : null;
+  const topics = IDX.topicsByRef.get('r:' + id) || [];
+  return h('article', { class: 'reader' },
+    h('header', null, h('p', { class: 'kicker label', text: KIND_LABEL[it.kind] }), h('h1', { text: it.title }), meta ? h('p', { class: 'muted', text: meta }) : null, acts,
+      topics.length ? h('p', { class: 'small' }, 'Topics: ', topics.map((t, i) => [i ? ', ' : '', h('a', { href: `#/topics/${encodeURIComponent(t.id)}`, text: t.name })])) : null, extractBox),
+    body);
+};
+function renderBlocks(blocks, transcript) {
+  const out = []; let list = null;
+  for (const b of blocks) {
+    if (b.t !== 'li') list = null;
+    if (b.t === 'yt') { const v = IDX.video.get(b.id); out.push(h('div', { class: 'grid', style: 'margin:1em 0' }, videoCard(v || { id: b.id, t: 'Video', kind: 'unknown' }))); continue; }
+    if (b.t === 'h') out.push(h('h3', { text: b.x }));
+    else if (b.t === 'q') out.push(h('blockquote', { text: b.x }));
+    else if (b.t === 'src') out.push(h('p', { class: 'src', text: b.x }));
+    else if (b.t === 'meta') out.push(h('p', { class: 'meta', text: b.x }));
+    else if (b.t === 'li') { if (!list) { list = h('ul'); out.push(list); } list.append(h('li', { text: b.x })); }
+    else {
+      const m = transcript && /^([A-Z][\w.’' -]{0,28}|[A-Z]{1,4}):\s+(.*)$/.exec(b.x);
+      out.push(m ? h('p', null, h('span', { class: 'sp', text: m[1] + ': ' }), m[2]) : h('p', { text: b.x }));
+    }
+  }
+  return frag(out);
+}
+
+// Saved
+view.saved = () => {
+  const items = saved.list.map((s) => ({ s, r: resolveRef(s) })).filter((x) => x.r);
+  const groups = [['read', 'Reading'], ['episode', 'Podcast episodes'], ['video', 'Videos and audio talks'], ['topic', 'Topics']];
+  const out = [head('Saved', `${nf.format(items.length)} items`, 'Saved on this Mac only. Texts are always available offline; saved podcast episodes are downloaded for offline listening' + (bridge ? '.' : ' in the desktop app.') + ' Videos need a connection.')];
+  if (!items.length) out.push(h('div', { class: 'empty', text: 'Nothing saved yet. Use “Save” on any article, transcript, episode, video or topic.' }));
+  for (const [type, name] of groups) {
+    const g = items.filter((x) => x.s.type === type);
+    if (g.length) out.push(h('section', { class: 'group' }, h('span', { class: 'label', text: `${name} · ${g.length}` }), h('div', { class: 'grid rows' }, g.map((x) => x.r.row()))));
+  }
+  return frag(out);
+};
+
+// Search
+function buildSearch() {
+  const docs = [];
+  for (const v of D.catalog.videos) if (!v.hidden) docs.push({ type: IDX.isAudioOnly(v) ? 'audio' : 'video', ref: v.id, title: v.t, hay: norm(`${v.t} ${v.pl || ''} ${ymd(v.r) || ''} ${IDX.genreName(v).join(' ')} ${v.kind === 'short' ? 'short' : ''}`) });
+  for (const e of IDX.episode.values()) docs.push({ type: 'episode', ref: e.key, title: e.t, hay: norm(`${e.t} ${e.theme || ''} ${e.series || ''} ${e.place || ''} ${e.year || ''} ${(e.chapters || []).map((c) => c.t + ' ' + c.src).join(' ')}`) });
+  for (const i of D.read.items) docs.push({ type: 'read', ref: i.id, title: i.title, hay: norm(`${i.title} ${i.source || ''} ${i.place || ''} ${ymd(i.rec) || ''} ${KIND_LABEL[i.kind]}`) });
+  for (const t of D.topics.topics) docs.push({ type: 'topic', ref: t.id, title: t.name, hay: norm(t.name) });
+  IDX.search = docs;
+}
+view.search = (q) => {
+  if (!IDX.search) buildSearch();
+  const toks = norm(q).split(/\s+/).filter(Boolean);
+  const res = toks.length ? IDX.search.filter((d) => toks.every((t) => d.hay.includes(t))) : [];
+  const score = (d) => { const t = norm(d.title); return (t === norm(q) ? 0 : t.startsWith(norm(q)) ? 1 : toks.every((x) => t.includes(x)) ? 2 : 3); };
+  res.sort((a, b) => score(a) - score(b));
+  const groups = [['topic', 'Topics'], ['video', 'Videos'], ['audio', 'Audio talks'], ['episode', 'Podcast episodes'], ['read', 'Articles, transcripts and texts']];
+  const out = [head(q ? `Search: “${q}”` : 'Search', `${nf.format(res.length)} results`, 'Searches titles, places, years, genres, podcast chapters, books and topics across the whole app.')];
+  if (q && !res.length) out.push(h('div', { class: 'empty', text: 'No results. Try fewer or different words.' }));
+  for (const [type, name] of groups) {
+    const g = res.filter((d) => d.type === type);
+    if (!g.length) continue;
+    const box = h('section', { class: 'search-group group' }, h('span', { class: 'label', text: `${name} · ${nf.format(g.length)}` }));
+    const listEl = h('div');
+    box.append(listEl);
+    if (type === 'video') pagedList(listEl, g.map((d) => IDX.video.get(d.ref)), videoCard, { page: 12 });
+    else pagedList(listEl, g, (d) => resolveRef({ type: type === 'audio' ? 'video' : type, ref: d.ref }).row(), { page: 10, gridClass: 'grid rows' });
+    out.push(box);
+  }
+  return frag(out);
+};
+
+view.about = () => {
+  const c = D.coverage;
+  return h('div', { class: 'reader' }, h('h1', { text: 'About this app' }),
+    h('div', { class: 'desc' },
+      h('p', { text: 'A desktop app for the Krishnamurti Centre. Everything in it comes from public sources: kfoundation.org (topics, articles, transcripts, book extracts, quotes and the media archive), the Krishnamurti Foundation Trust and J. Krishnamurti Official YouTube channels, and the Urgency of Change and Krishnamurti Collection podcasts.' }),
+      h('p', { text: `This copy holds data built ${fmtDate(c.generatedAt, 'full')}. When the Mac is online, the app checks the live sources at startup and adds anything new.` }),
+      h('p', { text: 'There are no accounts, analytics or ads. Saved items and reading position stay on this Mac.' }),
+      h('p', { text: 'Videos play in YouTube’s embedded player; YouTube’s Terms of Service apply (https://www.youtube.com/t/terms). Fonts: Source Serif 4, Inter and Archivo Narrow, under the SIL Open Font License.' })),
+    h('dl', { class: 'facts' }, ...Object.entries({ Topics: `${c.topics.topics} topics, ${c.topics.items} items`, Watch: `${c.watch.extracts} extracts, ${c.watch.full} full-length, ${c.watch.documentaries} documentaries, ${c.watch.subtitled} with subtitles`, Listen: `${c.listen.audioOnly} audio talks, ${c.listen.uoc} + ${c.listen.collection} podcast episodes`, Read: `${c.read.articles} articles, ${c.read.transcripts} transcripts, ${c.read.extracts} book extracts, ${c.read.quotes} quote collections` }).flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])));
+};
+function notFound() { return frag(head('Not found'), h('div', { class: 'empty', text: 'This item is not in the library. It may have been removed from the source.' })); }
+
+// ---------- router ----------
+let lastRoute = '';
+const scrollMem = new Map();
+function route() {
+  const raw = location.hash.replace(/^#\/?/, '') || 'home';
+  const [path, qs] = raw.split('?');
+  const parts = path.split('/').map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
+  const params = new URLSearchParams(qs || '');
+  scrollMem.set(lastRoute, window.scrollY);
+  const main = $('#main');
+  let node; let nav = parts[0];
+  try {
+    switch (parts[0]) {
+      case 'home': node = view.home(); break;
+      case 'topics': node = parts[1] ? view.topic(parts[1]) : view.topics(); break;
+      case 'watch': node = view.watch(parts[1], params); break;
+      case 'video': node = view.video(parts[1]); { const v = IDX.video.get(parts[1]); nav = v && IDX.isAudioOnly(v) ? 'listen' : 'watch'; } break;
+      case 'listen': node = view.listen(parts[1], params); break;
+      case 'episode': node = view.episode(parts[1]); nav = 'listen'; break;
+      case 'read': node = parts[1] && IDX.readItem.has(parts[1]) ? view.reader(parts[1]) : view.read(parts[1], params); break;
+      case 'saved': node = view.saved(); break;
+      case 'search': node = view.search(params.get('q') || ''); nav = ''; break;
+      case 'about': node = view.about(); nav = ''; break;
+      default: node = notFound();
+    }
+  } catch (e) { console.error(e); node = frag(head('Something went wrong'), h('div', { class: 'empty', text: String(e.message || e) })); }
+  main.replaceChildren(node);
+  for (const a of document.querySelectorAll('[data-nav]')) a.toggleAttribute('aria-current', false), a.dataset.nav === nav && a.setAttribute('aria-current', 'page');
+  const h1 = main.querySelector('h1');
+  document.title = (h1 ? h1.textContent + ' · ' : '') + 'Krishnamurti Foundation';
+  window.scrollTo(0, scrollMem.get(raw) || 0);
+  if (lastRoute) main.focus({ preventScroll: true });
+  lastRoute = raw;
+}
+
+// ---------- audio player ----------
+const audio = $('#audio');
+const P = { ep: null };
+const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 0.75];
+async function playEpisode(e, at) {
+  const player = $('#player');
+  if (P.ep?.key !== e.key) {
+    P.ep = e;
+    let src = e.audio;
+    if (bridge?.offlineUrl) { const off = await bridge.offlineUrl(e.key).catch(() => null); if (off) src = off; }
+    if (!src.startsWith('https://') && !src.startsWith('app://') && !src.startsWith('/offline/')) return toast('This episode has no playable audio.');
+    audio.src = src;
+    $('#pl-title').textContent = e.t;
+    $('#pl-sub').textContent = D.podcasts.shows[e.show].title;
+    $('#pl-art').src = showArt(e.show);
+    const pos = Number(localStorage.getItem('kft.pos.' + e.key) || 0);
+    if (at == null && pos > 10) audio.currentTime = pos;
+    if ('mediaSession' in navigator) { try { navigator.mediaSession.metadata = new MediaMetadata({ title: e.t, artist: 'J. Krishnamurti', album: D.podcasts.shows[e.show].title }); } catch {} }
+  }
+  if (at != null) audio.currentTime = at;
+  player.hidden = false;
+  document.documentElement.style.setProperty('--player-h', '84px');
+  recent.push('episode', e.key);
+  audio.play().catch((err) => { if (!navigator.onLine) toast('You are offline. Save the episode while online to listen offline.'); else toast('The audio could not start: ' + err.message); });
+}
+function pauseAudio() { if (!audio.paused) audio.pause(); }
+$('#pl-play').addEventListener('click', () => (audio.paused ? audio.play().catch(() => {}) : audio.pause()));
+$('#pl-back').addEventListener('click', () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
+$('#pl-fwd').addEventListener('click', () => { audio.currentTime = Math.min(audio.duration || 1e9, audio.currentTime + 30); });
+$('#pl-speed').addEventListener('click', () => { const i = (SPEEDS.indexOf(audio.playbackRate) + 1) % SPEEDS.length; audio.playbackRate = SPEEDS[i]; $('#pl-speed').textContent = SPEEDS[i] + '×'; });
+$('#pl-close').addEventListener('click', () => { audio.pause(); $('#player').hidden = true; document.documentElement.style.setProperty('--player-h', '0px'); });
+const range = $('#pl-range');
+let seeking = false;
+range.addEventListener('input', () => { seeking = true; $('#pl-cur').textContent = fmtDur((range.value / 1000) * (audio.duration || 0)); });
+range.addEventListener('change', () => { if (audio.duration) audio.currentTime = (range.value / 1000) * audio.duration; seeking = false; });
+audio.addEventListener('play', () => { $('#pl-play').textContent = '❚❚'; $('#pl-play').setAttribute('aria-label', 'Pause'); });
+audio.addEventListener('pause', () => { $('#pl-play').textContent = '▶'; $('#pl-play').setAttribute('aria-label', 'Play'); });
+audio.addEventListener('loadedmetadata', () => { $('#pl-dur').textContent = fmtDur(audio.duration); });
+let lastSave = 0;
+audio.addEventListener('timeupdate', () => {
+  if (!seeking && audio.duration) { range.value = Math.round((audio.currentTime / audio.duration) * 1000); $('#pl-cur').textContent = fmtDur(audio.currentTime); range.setAttribute('aria-valuetext', `${fmtDur(audio.currentTime)} of ${fmtDur(audio.duration)}`); }
+  if (P.ep && Date.now() - lastSave > 5000) { lastSave = Date.now(); localStorage.setItem('kft.pos.' + P.ep.key, Math.floor(audio.currentTime)); }
+});
+audio.addEventListener('ended', () => { if (P.ep) localStorage.removeItem('kft.pos.' + P.ep.key); });
+if ('mediaSession' in navigator) {
+  try {
+    navigator.mediaSession.setActionHandler('play', () => audio.play());
+    navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+    navigator.mediaSession.setActionHandler('seekbackward', () => { audio.currentTime -= 15; });
+    navigator.mediaSession.setActionHandler('seekforward', () => { audio.currentTime += 30; });
+  } catch {}
+}
+
+// ---------- keyboard ----------
+document.addEventListener('keydown', (e) => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+  if ((e.key === '/' && !typing) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); $('#q').focus(); $('#q').select(); return; }
+  if (e.key === 'Escape' && typing) { document.activeElement.blur(); return; }
+  if (!typing && e.key === ' ' && !$('#player').hidden && (document.activeElement === document.body || document.activeElement === $('#main'))) { e.preventDefault(); audio.paused ? audio.play() : audio.pause(); return; }
+  // arrow keys move between cards in a grid
+  if (!typing && ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+    const card = document.activeElement?.closest?.('[data-grid] > *');
+    if (!card) return;
+    const grid = card.parentElement; const items = [...grid.children]; const i = items.indexOf(card);
+    const cols = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+    const j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'ArrowDown' ? i + cols : i - cols;
+    if (items[j]) { e.preventDefault(); items[j].focus(); }
+  }
+});
+$('#search-form').addEventListener('submit', (e) => { e.preventDefault(); const q = $('#q').value.trim(); location.hash = '#/search?q=' + encodeURIComponent(q); });
+let searchT;
+$('#q').addEventListener('input', () => { clearTimeout(searchT); searchT = setTimeout(() => { const q = $('#q').value.trim(); if (q.length >= 2) history.replaceState(null, '', '#/search?q=' + encodeURIComponent(q)), route(); }, 250); });
+// letter jump links and external links
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a');
+  if (!a) return;
+  if (a.dataset.jump) { e.preventDefault(); const el = document.getElementById(a.dataset.jump); if (el) { el.scrollIntoView({ block: 'start' }); el.querySelector('a')?.focus({ preventScroll: true }); } return; }
+  const href = a.getAttribute('href') || '';
+  if (/^https?:\/\//.test(href)) {
+    e.preventDefault();
+    if (bridge?.openExternal) bridge.openExternal(href); else window.open(href, '_blank', 'noopener');
+  }
+});
+
+// ---------- start ----------
+async function start() {
+  try { await loadAll(); }
+  catch (e) { $('#main').replaceChildren(h('div', { class: 'empty', text: 'The library could not be loaded: ' + e.message })); return; }
+  updateStatus();
+  window.addEventListener('hashchange', route);
+  route();
+  if (bridge?.onDataUpdated) bridge.onDataUpdated(async (info) => {
+    if (info?.state !== 'updated') { updateStatus(info); return; }
+    const before = D.coverage.generatedAt;
+    try { await loadAll(); } catch { return; }
+    updateStatus(info);
+    if (D.coverage.generatedAt !== before && !/^(video|episode|read\/)/.test(lastRoute)) route();
+    if (info.added) toast(`Library updated from the live sources: ${info.added}.`);
+  });
+}
+function updateStatus(info) {
+  const s = $('#data-status');
+  s.textContent = `Library: ${fmtDate(D.coverage.generatedAt, 'full')}` + (info?.state === 'checking' ? ' · checking for updates…' : info?.state === 'offline' || !navigator.onLine ? ' · offline' : info?.state === 'updated' ? ' · up to date' : info?.state === 'failed' ? ' · update failed, using saved copy' : '');
+}
+window.addEventListener('online', () => updateStatus());
+window.addEventListener('offline', () => updateStatus({ state: 'offline' }));
+start();
