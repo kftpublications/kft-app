@@ -70,7 +70,14 @@ function createWindow() {
     width: 1440, height: 900, minWidth: 1024, minHeight: 680, title: 'Krishnamurti Foundation', backgroundColor: '#ffffff', show: false,
     webPreferences: { preload: join(HERE, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, spellcheck: false },
   });
-  win.once('ready-to-show', () => win.show());
+  // Show the window when the page is ready, and in any case after a few seconds or if the page fails to load,
+  // so a slow or failed load can never leave the app running with no visible window.
+  const reveal = () => { if (win && !win.isDestroyed() && !win.isVisible()) win.show(); };
+  win.once('ready-to-show', reveal);
+  win.webContents.once('did-fail-load', reveal);
+  win.webContents.once('render-process-gone', reveal);
+  setTimeout(reveal, 4000);
+  win.on('closed', () => { win = null; });
   win.loadURL('app://kft/index.html');
   // links never open inside the app window: https links go to the default browser
   win.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
@@ -163,6 +170,9 @@ async function dropStaleOverlay() {
     if (String(o.generatedAt) < String(b.generatedAt)) await rm(OVERLAY, { recursive: true, force: true });
   } catch {}
 }
+
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
 
 app.whenReady().then(async () => {
   await dropStaleOverlay();

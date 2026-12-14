@@ -30,3 +30,5 @@ for (const arch of ['arm64', 'x64']) {
   const s = await stat(zip);
   console.log(`${basename(zip)}  ${(s.size / 1048576).toFixed(1)} MB  (${appDir})`);
 }
+// verify symlinks, executable bits, Info.plist and the shipped Mach-O signatures
+execFileSync(process.execPath, [join(ROOT, 'scripts', 'check-mac-zip.mjs')], { stdio: 'inherit' });

@@ -21,16 +21,31 @@ How the Watch sub-sections are decided:
 
 ## Install on a Mac (unsigned build)
 
-1. Download the zip for your Mac: `…-mac-arm64.zip` for Apple silicon (M1 and later), `…-mac-x64.zip` for Intel Macs. (Apple menu > About This Mac shows which.)
+1. Download the zip for your Mac: `…-mac-arm64.zip` for Apple silicon (M1 and later), `…-mac-x64.zip` for Intel Macs. (Apple menu > About This Mac shows which: "Chip Apple M…" means arm64, "Processor Intel…" means x64.) The app needs macOS 12 Monterey or later.
 2. Double-click the zip. Drag **Krishnamurti Foundation.app** into **Applications**.
-3. The app is not signed, so macOS blocks the first launch. Either:
-   - In Applications, **right-click (or Control-click) the app > Open**, then click **Open** in the dialog; or
-   - Try to open it once, then go to **System Settings > Privacy & Security**, scroll down to the message about "Krishnamurti Foundation", click **Open Anyway**, and confirm.
-   This is needed only once per Mac.
-4. If macOS says the app "is damaged and can't be opened" (this can happen with files downloaded through some browsers), open Terminal and run:
-   `xattr -dr com.apple.quarantine "/Applications/Krishnamurti Foundation.app"`
+3. Open **Terminal** (Applications > Utilities > Terminal) and run these three commands, one at a time. They remove the "downloaded from the internet" flag and give the app a local ad-hoc signature, which Apple silicon Macs need before they will start an app that was packaged on another computer:
+
+   ```sh
+   xattr -cr "/Applications/Krishnamurti Foundation.app"
+   codesign --force --deep --sign - "/Applications/Krishnamurti Foundation.app"
+   open "/Applications/Krishnamurti Foundation.app"
+   ```
+
+   `codesign` comes with macOS. If Terminal says `xcrun: error: invalid active developer path` or offers to install the command line developer tools, click **Install** (free, from Apple), then run the `codesign` line again. To check the result: `codesign --verify --deep --strict --verbose=2 "/Applications/Krishnamurti Foundation.app"` should end with "valid on disk" and "satisfies its Designated Requirement".
+4. If macOS still says it cannot check the app for malicious software: go to **System Settings > Privacy & Security**, scroll down to the message about "Krishnamurti Foundation", click **Open Anyway**, and confirm with your password. (On macOS 15 Sequoia the old Control-click > Open shortcut no longer bypasses this; use System Settings.)
+
+Steps 3 and 4 are needed only once per Mac, and again after installing a new version.
+
+If it still does not open, run it from Terminal to see the error, and send the text it prints:
+`"/Applications/Krishnamurti Foundation.app/Contents/MacOS/Krishnamurti Foundation"`
 
 The app works offline from first launch (all texts, the topic index, video and podcast lists are bundled). When the Mac is online it checks the live sources at startup and adds anything new. Videos play from YouTube and podcast audio streams from Podbean, so both need a connection; saving a podcast episode downloads it for offline listening.
+
+### Why the extra steps (packaging notes)
+
+The zips are built on Linux with `@electron/packager`. `npm run package` checks every zip afterwards (`scripts/check-mac-zip.mjs`): the framework symlinks are stored as symlinks (`zip -y`), executable bits are kept, `Info.plist` names the right executable, and Electron's arm64 binaries still carry their valid ad-hoc "linker-signed" signatures (every page hash matches). What Linux cannot produce is a signature for the **bundle as a whole** (`Contents/_CodeSignature/CodeResources`, sealing `Info.plist` and the resources). Without it, and with the quarantine flag a browser adds to downloads, Gatekeeper on Apple silicon typically reports the app as "damaged" or refuses to open it with no useful message. `codesign --force --deep --sign -` on the Mac adds that bundle signature; `xattr -cr` removes the quarantine flag.
+
+Ad-hoc signing the bundle on Linux would need an extra tool that is not used here, such as `rcodesign` (apple-codesign). The packager also skips Electron's asar integrity digest on Linux for the same reason (it would need `codesign` to re-sign the framework).
 
 Signing and notarising (so the app opens without the steps above) needs an **Apple Developer ID** (Apple Developer Program, paid) and must be done on a Mac with Xcode tools: `@electron/osx-sign` then `@electron/notarize` (both come with `@electron/packager`), or `codesign` + `xcrun notarytool`. Packaging on a Mac also enables Electron's asar integrity check, which cannot be applied from Linux.
 
@@ -43,9 +58,20 @@ npm install                 # dev dependencies only: electron, @electron/package
 npm run fonts               # copy the OFL fonts into app/fonts/
 npm run data                # rebuild the bundled data snapshot in app/data/ from the live sources
 npm run serve               # serve app/ at http://127.0.0.1:5180/ to work on the UI in a browser
+npm run web                 # build web/: the UI as a static website for testing (see below)
+npm run serve:web           # serve web/ at http://127.0.0.1:5181/
 npx electron .              # run the desktop app (on a Mac)
-npm run package             # build dist/*-mac-arm64.zip and dist/*-mac-x64.zip (works on macOS and Linux)
+npm run package             # build dist/*-mac-arm64.zip and dist/*-mac-x64.zip (works on macOS and Linux), then check them
 ```
+
+### Web version for testing
+
+`npm run web` writes `web/`, a plain static website with the same UI and the bundled data snapshot (about 44 MB, no Electron). Copy the folder to any static host or open it through a local server (`npm run serve:web`, or `node scripts/serve.mjs 5182 web --base /some/path/` to try it under a sub-path). It is not published anywhere by this repo.
+
+- All paths are relative, so it works from a sub-path such as `https://host/some/path/`. Use https (or localhost): YouTube embeds use `https://www.youtube-nocookie.com/embed/` and need the page's own https origin as Referer.
+- Differences from the desktop app: no startup refresh (it shows the snapshot it was built with); saving a podcast episode keeps it in Saved but does not download it (it streams when online); links to other sites open in a new tab; saved items stay in that browser.
+- A small service worker (`sw.js`, network first) keeps the pages and data already opened available offline. It only runs on https or localhost.
+- `index.html` carries `noindex, nofollow` so a test copy is not picked up by search engines.
 
 ### Rebuild the data
 
@@ -60,17 +86,21 @@ npm run package             # build dist/*-mac-arm64.zip and dist/*-mac-x64.zip 
 
 `--cache` reuses the responses saved in `cache/http/` by the previous run. Commit the regenerated `app/data/` with the release.
 
+### Look
+
+Black on white with the site's type: display serif headings, italic serif navigation, condensed uppercase labels. There are no box borders or rule lines; sections are separated by whitespace, soft tinted panels (`#f6f6f4`) and filled fields and buttons (`#efefeb`). Keyboard focus always shows a 2 px outline. Text contrast is at least 6.4:1 on the tinted surfaces (WCAG AA needs 4.5:1).
+
 ### Fonts
 
 kfoundation.org uses licensed fonts (Tiempos, Neue Haas Unica, Helvetica Neue Condensed). They are not bundled or loaded. The app uses free near-matches under the SIL Open Font License, bundled locally: **Source Serif 4** (headings, navigation, reading), **Inter** (interface text) and **Archivo Narrow** (uppercase labels). Licences are in `app/fonts/`.
 
 ### Tests
 
-`tests/ui.mjs` runs the web UI in Playwright Chromium at 1280×800, 1440×900 and 1920×1080: every section loads, counts match `coverage.json`, search, audio playback in the persistent player, the YouTube embed URL, no console errors, no overflow or clipped text, offline use. Screenshots go to `shots/`. Playwright is not a dependency of this repo; point `PW` at an installed copy (see `tests/run.sh`). `tests/refresh-sim.mjs` runs the startup refresh in Node.
+`tests/ui.mjs` runs the UI in Playwright Chromium at 1280×800, 1440×900 and 1920×1080, for two targets: `TARGET=electron` (app/ with a stub of the preload bridge) and `TARGET=web` (the web/ build served under a sub-path). It checks that every section loads, counts match `coverage.json`, search, audio playback in the persistent player, the YouTube embed URL, saving episodes (download through the bridge in the app, list only on the web), no decorative borders, text contrast, visible focus outlines, no console errors, no overflow or clipped text, and offline use (the web build through its service worker). Screenshots go to `shots/` (`web-` prefix for the web build). `tests/run.sh [electron|web|all] [viewport]` starts the local servers and runs them; Playwright is not a dependency of this repo, point `PW` at an installed copy. `tests/refresh-sim.mjs` runs the startup refresh in Node.
 
 ## How it works
 
-- `src/main/main.js` (Electron main): serves `app/` from the bundle over a private `app://kft/` origin, with a data overlay in the user's Library (`~/Library/Application Support/Krishnamurti Foundation/data`) written by the startup refresh. External links open in the default browser; the window cannot navigate away; no permissions except full screen.
+- `src/main/main.js` (Electron main): one instance at a time; the window is shown when the page is ready, or after 4 seconds at the latest; serves `app/` from the bundle over a private `app://kft/` origin, with a data overlay in the user's Library (`~/Library/Application Support/Krishnamurti Foundation/data`) written by the startup refresh. External links open in the default browser; the window cannot navigate away; no permissions except full screen.
 - YouTube: the player is embedded from `youtube-nocookie.com`. Embeds need an https Referer (otherwise YouTube shows error 153), so the app sends `https://org.kfoundation.desktop/`, its bundle ID. "Open on YouTube" is always offered as a fallback.
 - `src/main/preload.cjs`: a fixed bridge (open link, download/remove episode, data-updated events). No Node access in the page.
 - `src/shared/build-lib.mjs`: the data builder used by both the build script and the app's refresh. Only allow-listed hosts are fetched (kfoundation.org, krishnamurticentre.org.uk, kftpublications.github.io, Podbean feeds). All site text is reduced to plain text and inserted with `textContent`.

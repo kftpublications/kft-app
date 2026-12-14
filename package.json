@@ -12,8 +12,10 @@
     "data:cached": "node scripts/build-data.mjs --cache",
     "fonts": "node scripts/copy-fonts.mjs",
     "serve": "node scripts/serve.mjs 5180",
-    "test": "sh tests/run.sh",
-    "package": "node scripts/package.mjs"
+    "test": "npm run web && sh tests/run.sh",
+    "package": "node scripts/package.mjs",
+    "web": "node scripts/build-web.mjs",
+    "serve:web": "node scripts/serve.mjs 5181 web"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

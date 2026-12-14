@@ -6,3 +6,4 @@ tests/last-results*.json
 *.part
 .DS_Store
 shots/
+web/

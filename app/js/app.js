@@ -3,6 +3,8 @@
 
 const $ = (s, el = document) => el.querySelector(s);
 const bridge = window.kft || null; // Electron preload bridge (absent when the UI runs in a plain browser)
+const WEB_BUILD = document.documentElement.dataset.build === 'web'; // set by scripts/build-web.mjs in web/index.html
+const WHERE = bridge ? 'on this Mac' : 'in this browser';
 
 // ---------- DOM helper ----------
 function h(tag, attrs, ...kids) {
@@ -103,7 +105,8 @@ async function toggleSave(type, ref, title) {
     const e = IDX.episode.get(ref);
     toast('Saved. Downloading the episode for offline listening…');
     bridge.download(ref, e.audio).then((ok) => toast(ok ? 'Episode downloaded: available offline' : 'Saved, but the download failed. It will stream when online.')).catch(() => toast('Saved, but the download failed.'));
-  } else toast(type === 'video' ? 'Saved. Videos play from YouTube, so they need a connection.' : 'Saved. Available offline.');
+  } else if (type === 'episode') toast('Saved. In the web version episodes stream when online; the desktop app downloads them for offline listening.');
+  else toast(type === 'video' ? 'Saved. Videos play from YouTube, so they need a connection.' : bridge ? 'Saved. Available offline.' : 'Saved in this browser.');
   return true;
 }
 function saveButton(type, ref, title) {
@@ -496,7 +499,7 @@ function renderBlocks(blocks, transcript) {
 view.saved = () => {
   const items = saved.list.map((s) => ({ s, r: resolveRef(s) })).filter((x) => x.r);
   const groups = [['read', 'Reading'], ['episode', 'Podcast episodes'], ['video', 'Videos and audio talks'], ['topic', 'Topics']];
-  const out = [head('Saved', `${nf.format(items.length)} items`, 'Saved on this Mac only. Texts are always available offline; saved podcast episodes are downloaded for offline listening' + (bridge ? '.' : ' in the desktop app.') + ' Videos need a connection.')];
+  const out = [head('Saved', `${nf.format(items.length)} items`, bridge ? 'Saved on this Mac only. Texts are always available offline; saved podcast episodes are downloaded for offline listening. Videos need a connection.' : 'Saved in this browser only. Saved podcast episodes stream when online (the desktop app downloads them for offline listening). Videos need a connection.')];
   if (!items.length) out.push(h('div', { class: 'empty', text: 'Nothing saved yet. Use “Save” on any article, transcript, episode, video or topic.' }));
   for (const [type, name] of groups) {
     const g = items.filter((x) => x.s.type === type);
@@ -540,9 +543,9 @@ view.about = () => {
   const c = D.coverage;
   return h('div', { class: 'reader' }, h('h1', { text: 'About this app' }),
     h('div', { class: 'desc' },
-      h('p', { text: 'A desktop app for the Krishnamurti Centre. Everything in it comes from public sources: kfoundation.org (topics, articles, transcripts, book extracts, quotes and the media archive), the Krishnamurti Foundation Trust and J. Krishnamurti Official YouTube channels, and the Urgency of Change and Krishnamurti Collection podcasts.' }),
-      h('p', { text: `This copy holds data built ${fmtDate(c.generatedAt, 'full')}. When the Mac is online, the app checks the live sources at startup and adds anything new.` }),
-      h('p', { text: 'There are no accounts, analytics or ads. Saved items and reading position stay on this Mac.' }),
+      h('p', { text: (bridge ? 'A desktop app' : 'The web test version of the desktop app') + ' for the Krishnamurti Centre. Everything in it comes from public sources: kfoundation.org (topics, articles, transcripts, book extracts, quotes and the media archive), the Krishnamurti Foundation Trust and J. Krishnamurti Official YouTube channels, and the Urgency of Change and Krishnamurti Collection podcasts.' }),
+      h('p', { text: `This copy holds data built ${fmtDate(c.generatedAt, 'full')}.` + (bridge ? ' When the Mac is online, the app checks the live sources at startup and adds anything new.' : ' The web version shows this snapshot; it is updated when the site is rebuilt.') }),
+      h('p', { text: `There are no accounts, analytics or ads. Saved items and reading position stay ${WHERE}.` }),
       h('p', { text: 'Videos play in YouTube’s embedded player; YouTube’s Terms of Service apply (https://www.youtube.com/t/terms). Fonts: Source Serif 4, Inter and Archivo Narrow, under the SIL Open Font License.' })),
     h('dl', { class: 'facts' }, ...Object.entries({ Topics: `${c.topics.topics} topics, ${c.topics.items} items`, Watch: `${c.watch.extracts} extracts, ${c.watch.full} full-length, ${c.watch.documentaries} documentaries, ${c.watch.subtitled} with subtitles`, Listen: `${c.listen.audioOnly} audio talks, ${c.listen.uoc} + ${c.listen.collection} podcast episodes`, Read: `${c.read.articles} articles, ${c.read.transcripts} transcripts, ${c.read.extracts} book extracts, ${c.read.quotes} quote collections` }).flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])));
 };
@@ -683,9 +686,13 @@ async function start() {
     if (info.added) toast(`Library updated from the live sources: ${info.added}.`);
   });
 }
+// Web build only: a small service worker keeps the pages and the library data that were opened available offline.
+if (WEB_BUILD && !bridge && 'serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {}); });
+}
 function updateStatus(info) {
   const s = $('#data-status');
-  s.textContent = `Library: ${fmtDate(D.coverage.generatedAt, 'full')}` + (info?.state === 'checking' ? ' · checking for updates…' : info?.state === 'offline' || !navigator.onLine ? ' · offline' : info?.state === 'updated' ? ' · up to date' : info?.state === 'failed' ? ' · update failed, using saved copy' : '');
+  s.textContent = (WEB_BUILD ? 'Web test version · ' : '') + `Library: ${fmtDate(D.coverage.generatedAt, 'full')}` + (info?.state === 'checking' ? ' · checking for updates…' : info?.state === 'offline' || !navigator.onLine ? ' · offline' : info?.state === 'updated' ? ' · up to date' : info?.state === 'failed' ? ' · update failed, using saved copy' : '');
 }
 window.addEventListener('online', () => updateStatus());
 window.addEventListener('offline', () => updateStatus({ state: 'offline' }));
