@@ -4,7 +4,7 @@
 // - Adds sw.js, a small service worker that keeps opened pages and library data available offline.
 // - Every path is relative, so web/ works from any folder or sub-path (https://host/some/path/).
 // - Electron-only features degrade: no startup refresh (the bundled snapshot is shown), saved podcast episodes
-//   are kept in the saved list and stream when online, external links open in a new tab.
+//   stream when online. Like the app it has no links to other sites and resets to Home after 20 idle minutes.
 import { readFile, writeFile, readdir, stat } from 'node:fs/promises';
 import { stageApp } from './stage.mjs';
 import { join, dirname, relative } from 'node:path';

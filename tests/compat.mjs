@@ -36,7 +36,7 @@ const JS_BANNED = [
   [/\bPromise\.withResolvers\b/, 'Promise.withResolvers (Chromium 119)'], [/\bArray\.fromAsync\b/, 'Array.fromAsync (Chromium 121)'], [/\bAbortSignal\.(timeout|any)\b/, 'AbortSignal.timeout/any (Chromium 103 / Node 17)'],
   [/\bnew Error\([^)]*\{\s*cause\b/, 'Error cause (Chromium 93)'], [/\.hasIndices\b|\/[a-z]*d[a-z]*\.exec/, 'RegExp d flag (Chromium 90)'],
 ];
-const RENDERER_BANNED = [[/\binert\b/, 'inert attribute (Chromium 102)'], [/\bfetchpriority\b/, 'fetchpriority (Chromium 101)'], [/\bnavigator\.userActivation\b/, 'userActivation (Chromium 72 ok but avoid)'], [/\bshowPicker\b/, 'showPicker (Chromium 99)'], [/\bscrollend\b/, 'scrollend (Chromium 114)']];
+const RENDERER_BANNED = [[/\bopenExternal\b|data-external|window\.open\(/, 'external links / opening a browser'], [/\binert\b/, 'inert attribute (Chromium 102)'], [/\bfetchpriority\b/, 'fetchpriority (Chromium 101)'], [/\bnavigator\.userActivation\b/, 'userActivation (Chromium 72 ok but avoid)'], [/\bshowPicker\b/, 'showPicker (Chromium 99)'], [/\bscrollend\b/, 'scrollend (Chromium 114)']];
 const MAIN_BANNED = [
   [/\bprotocol\.handle\b/, 'protocol.handle (Electron 25)'], [/\bnet\.fetch\b/, 'net.fetch (Electron 28)'], [/\bReadable\.toWeb\b/, 'Readable.toWeb (Node 17)'], [/(^|[^.\w])fetch\(/, 'global fetch (Node 18)'],
   [/require\(\s*['"]node:/, 'node: imports (Node 14.18)'], [/require\(\s*['"]fs\/promises['"]/, "require('fs/promises') (Node 14)"], [/\bAbortController\b/, 'AbortController (Node 15)'], [/\bstructuredClone\b/, 'structuredClone (Node 17)'],

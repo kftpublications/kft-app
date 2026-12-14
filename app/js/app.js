@@ -32,7 +32,6 @@ const nf = new Intl.NumberFormat('en-GB');
 const langName = (() => { let dn = null; try { dn = new Intl.DisplayNames(['en'], { type: 'language' }); } catch {} return (c) => { try { return (dn && dn.of(c)) || c; } catch { return c; } }; })();
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'");
 const thumb = (id, q = 'mqdefault') => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/${q}.jpg`;
-const ytWatch = (id) => `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
 
 // ---------- data ----------
 const D = { catalog: null, podcasts: null, topics: null, read: null, coverage: null, shardCache: new Map() };
@@ -188,7 +187,7 @@ view.home = () => {
 };
 
 function resolveRef(r) {
-  if (r.type === 'video') { const v = IDX.video.get(r.ref); return v && { title: v.t, row: () => (IDX.isAudioOnly(v) ? audioRow(v) : h('a', { class: 'row', href: `#/video/${encodeURIComponent(v.id)}` }, h('img', { class: 'art', src: thumb(v.id, 'default'), alt: '', referrerpolicy: 'no-referrer' }), h('div', null, h('div', { class: 't', text: v.t }), h('div', { class: 'm', text: ['Video', videoMeta(v)].filter(Boolean).join(' · ') })), h('div', { class: 'side' }))) }; }
+  if (r.type === 'video') { const v = IDX.video.get(r.ref); return v && { title: v.t, row: () => (IDX.isAudioOnly(v) ? audioRow(v) : h('a', { class: 'row', href: `#/video/${encodeURIComponent(v.id)}` }, h('img', { class: 'art', src: thumb(v.id, 'default'), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: (e) => { e.target.removeAttribute('src'); } }), h('div', null, h('div', { class: 't', text: v.t }), h('div', { class: 'm', text: ['Video', videoMeta(v)].filter(Boolean).join(' · ') })), h('div', { class: 'side' }))) }; }
   if (r.type === 'episode') { const e = IDX.episode.get(r.ref); return e && { title: e.t, row: () => episodeRow(e) }; }
   if (r.type === 'read') { const it = IDX.readItem.get(r.ref); return it && { title: it.title, row: () => readRow(it) }; }
   if (r.type === 'topic') { const t = IDX.topic.get(r.ref); return t && { title: t.name, row: () => h('a', { class: 'row noart', href: `#/topics/${encodeURIComponent(t.id)}` }, h('div', null, h('div', { class: 't' }, h('span', { class: 'kind', text: 'Topic' }), t.name), h('div', { class: 'm', text: `${t.items.length} items` })), h('div')) }; }
@@ -273,7 +272,7 @@ function keyPassage(s) {
 view.topic = (id) => {
   const t = IDX.topic.get(id);
   if (!t) return notFound();
-  const out = [head(t.name, `${t.items.length} items`), h('div', { class: 'actions' }, h('a', { class: 'btn', href: `https://kfoundation.org/topics/#${encodeURIComponent(t.id)}`, 'data-external': '', text: 'Open on kfoundation.org' }))];
+  const out = [head(t.name, `${t.items.length} items`)];
   if (t.featured) {
     const isMedia = (s) => s.blocks.some((b) => b.t === 'yt');
     out.push(h('section', { class: 'passages', 'aria-label': 'Key Topic passages' }, h('p', { class: 'label', text: 'Key Topic' }), t.featured.filter((s) => !isMedia(s)).map(keyPassage)));
@@ -313,7 +312,8 @@ function topicItemRow(i) {
   if (i.type === 'episode') { const e = IDX.episode.get(i.ref); if (e) return episodeRow(e); }
   if (i.type === 'audio' || i.type === 'video') { const v = IDX.video.get(i.ref); if (v) return audioRow(v); return h('a', { class: 'row noart', href: `#/video/${encodeURIComponent(i.ref)}` }, h('div', null, h('div', { class: 't', text: i.title }), h('div', { class: 'm', text: 'YouTube' })), h('div')); }
   if (i.type === 'read') { const it = IDX.readItem.get(i.ref); if (it) return readRow(it); }
-  return h('a', { class: 'row noart', href: i.url, 'data-external': '' }, h('div', null, h('div', { class: 't' }, h('span', { class: 'kind', text: i.label || 'Link' }), i.title), h('div', { class: 'm', text: 'Opens on kfoundation.org' })), h('div'));
+  // an item the Topics index lists but the app does not hold (yet): shown as plain text, never as a link to another site
+  return h('div', { class: 'row noart unlinked' }, h('div', null, h('div', { class: 't' }, h('span', { class: 'kind', text: i.label || 'Item' }), i.title), h('div', { class: 'm', text: i.note || 'Not in the app yet' })), h('div'));
 }
 
 // Watch
@@ -371,8 +371,7 @@ view.video = (id) => {
     fact('Channel', { kft: 'Krishnamurti Foundation Trust', official: 'J. Krishnamurti – Official Channel' }[v.ch] || '');
     fact('Subtitles', (v.cl || []).map(langName).join(', '));
   }
-  const acts = h('div', { class: 'actions' }, h('a', { class: 'btn', href: ytWatch(id), 'data-external': '', text: 'Open on YouTube' }));
-  if (v?.as) acts.append(h('a', { class: 'btn', href: `https://kfoundation.org/media/${encodeURIComponent(v.as)}/`, 'data-external': '', text: 'kfoundation.org page' }));
+  const acts = h('div', { class: 'actions' });
   const tr = v?.tr && IDX.readBySlug.get(v.tr);
   if (tr) acts.append(h('a', { class: 'btn primary', href: `#/read/${encodeURIComponent(tr.id)}`, text: 'Read transcript' }));
   const full = v?.f && IDX.video.get(v.f);
@@ -384,27 +383,58 @@ view.video = (id) => {
     h('p', { class: 'kicker label', text: v && IDX.isAudioOnly(v) ? 'Listen · YouTube audio' : 'Watch' }),
     h('h1', { class: 'video-title', text: title }),
     wrap,
-    h('div', { class: 'detail' }, h('div', null, acts, h('p', { class: 'small muted', text: 'Video plays from YouTube and needs an internet connection. YouTube’s terms apply: https://www.youtube.com/t/terms' })), side),
+    h('div', { class: 'detail' }, h('div', null, acts, h('p', { class: 'small muted', text: 'Video plays in YouTube’s embedded player and needs an internet connection. YouTube’s Terms of Service apply.' })), side),
   );
 };
-// Click-to-play YouTube embed (poster first; the youtube-nocookie iframe loads only when asked)
-// inline (Key Topic pages): no poster image, only the play button, so the page carries no photograph until the video is played
+// Click-to-play YouTube embed (poster first; the youtube-nocookie iframe loads only when asked).
+// inline (Key Topic pages): no poster image, only the play button, so the page carries no photograph until the video is played.
+// The player is driven only through its postMessage interface (enablejsapi=1, no YouTube script is loaded): when a video
+// ends it returns to the poster, so YouTube's end-screen suggestions never stay on screen.
+const YT_ORIGIN = 'https://www.youtube-nocookie.com';
+let ytNow = null; // { wrap, iframe, id, title, extra, timer }
 function videoEmbed(id, title, extra) {
   const wrap = h('div', { class: 'video-wrap' + (extra ? ' ' + extra : '') });
-  const start = h('button', { class: 'start', 'aria-label': `Play ${title}` }, h('span', { text: '▶  Play video' }));
-  if (extra !== 'inline') wrap.append(h('img', { class: 'poster', src: thumb(id, 'hqdefault'), alt: '', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() }));
-  wrap.append(start);
-  start.addEventListener('click', () => playVideo(wrap, id, title));
+  posterInto(wrap, id, title, extra);
   return wrap;
 }
-function playVideo(wrap, id, title) {
+function posterInto(wrap, id, title, extra) {
+  const start = h('button', { class: 'start', 'aria-label': `Play ${title}` }, h('span', { text: '▶  Play video' }));
+  const kids = [];
+  if (extra !== 'inline') kids.push(h('img', { class: 'poster', src: thumb(id, 'hqdefault'), alt: '', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() }));
+  kids.push(start);
+  wrap.replaceChildren(...kids);
+  start.addEventListener('click', () => playVideo(wrap, id, title, extra));
+  return start;
+}
+const embedSrc = (id) => `${YT_ORIGIN}/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&playsinline=1&enablejsapi=1` + (/^https?:$/.test(location.protocol) ? `&origin=${encodeURIComponent(location.origin)}` : '');
+function playVideo(wrap, id, title, extra) {
   if (!navigator.onLine) { wrap.append(h('div', { class: 'offline', text: 'You are offline. Videos play from YouTube, so they need an internet connection.' })); return; }
   pauseAudio();
-  const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&playsinline=1&modestbranding=1`;
-  const f = h('iframe', { src, title: `YouTube video: ${title}`, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' });
+  stopVideo();
+  const f = h('iframe', { src: embedSrc(id), title: `YouTube video: ${title}`, allow: 'autoplay; encrypted-media; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' });
   wrap.replaceChildren(f);
+  const cur = { wrap, iframe: f, id, title, extra, timer: null, tries: 0 };
+  ytNow = cur; YT.known = false; YT.playing = false;
+  // ask the player for its state events (the same handshake YouTube's iframe API uses), until it answers
+  const hello = () => { if (ytNow !== cur || !f.isConnected || ++cur.tries > 40) { clearInterval(cur.timer); return; } try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT_ORIGIN); } catch {} };
+  f.addEventListener('load', () => { hello(); clearInterval(cur.timer); cur.timer = setInterval(hello, 250); });
   f.focus();
 }
+function stopVideo() { if (ytNow) { clearInterval(ytNow.timer); ytNow = null; } YT.known = false; YT.playing = false; }
+window.addEventListener('message', (e) => {
+  const cur = ytNow;
+  if (!cur || e.origin !== YT_ORIGIN || e.source !== cur.iframe.contentWindow) return;
+  let d = e.data;
+  if (typeof d === 'string') { try { d = JSON.parse(d); } catch { return; } }
+  if (!d || typeof d !== 'object' || typeof d.event !== 'string') return;
+  clearInterval(cur.timer); // the player answered
+  let state = null;
+  if (d.event === 'onStateChange' && typeof d.info === 'number') state = d.info;
+  else if ((d.event === 'infoDelivery' || d.event === 'initialDelivery') && d.info && typeof d.info.playerState === 'number') state = d.info.playerState;
+  if (state == null) return;
+  YT.known = true; YT.playing = state === 1 || state === 3; // playing or buffering
+  if (state === 0 && cur.wrap.isConnected) { stopVideo(); const btn = posterInto(cur.wrap, cur.id, cur.title, cur.extra); btn.focus({ preventScroll: true }); } // ended: back to the poster
+});
 
 // Listen
 const LISTEN_TABS = [['audio', 'Audio talks'], ['uoc', 'Urgency of Change'], ['collection', 'The Krishnamurti Collection']];
@@ -431,7 +461,7 @@ view.listen = (tab = 'audio', params) => {
   } else {
     const show = D.podcasts.shows[tab];
     const playLatest = h('button', { class: 'btn primary', text: 'Play latest episode', onclick: () => playEpisode(show.episodes[0]) });
-    out.push(h('div', { class: 'show-head' }, h('img', { src: showArt(tab), alt: '' }), h('div', null, h('h2', { text: show.title }), h('p', { class: 'muted', text: `${nf.format(show.count)} episodes` }), h('div', { class: 'actions' }, playLatest, h('a', { class: 'btn', href: show.link, 'data-external': '', text: 'Podcast page' })))));
+    out.push(h('div', { class: 'show-head' }, h('img', { src: showArt(tab), alt: '' }), h('div', null, h('h2', { text: show.title }), h('p', { class: 'muted', text: `${nf.format(show.count)} episodes` }), h('div', { class: 'actions' }, playLatest))));
     const opts = [['', 'All episodes']];
     if (tab === 'collection') for (const s of show.series) opts.push([s.id, `${s.name} (${s.parts})`]);
     const seriesSel = select('Series', opts, '');
@@ -461,7 +491,7 @@ view.episode = (key) => {
     h('div', { class: 'show-head' }, h('img', { src: showArt(e.show), alt: '' }), h('div', null,
       h('h1', { text: e.t }),
       h('p', { class: 'muted', text: [e.n ? 'Episode ' + e.n : '', fmtDate(e.date, 'full'), fmtMins(e.dur)].filter(Boolean).join(' · ') }),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', text: '▶ Play', onclick: () => playEpisode(e) }), h('a', { class: 'btn', href: e.link, 'data-external': '', text: 'Episode page' })))),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', text: '▶ Play', onclick: () => playEpisode(e) })))),
     h('div', { class: 'detail' }, h('div', null, desc, ch), h('div', null, topics.length ? h('div', null, h('div', { class: 'label', style: 'margin-bottom:6px', text: 'Topics' }), topics.map((t) => h('div', null, h('a', { href: `#/topics/${encodeURIComponent(t.id)}`, text: t.name })))) : null)),
   );
 };
@@ -497,7 +527,7 @@ view.reader = (id) => {
   readBody(it).then((blocks) => { body.replaceChildren(blocks ? renderBlocks(blocks, it.kind === 'transcript') : h('p', { text: 'This text could not be loaded.' })); }).catch(() => body.replaceChildren(h('p', { text: 'This text could not be loaded.' })));
   const size = (d) => { const n = Math.min(28, Math.max(15, (Number(localStorage.getItem('kft.readerSize')) || 20) + d)); localStorage.setItem('kft.readerSize', n); body.style.setProperty('--reader-size', n + 'px'); };
   const meta = [it.source, it.place, fmtDate(it.rec, 'full'), it.words ? `${nf.format(it.words)} words` : ''].filter(Boolean).join(' · ');
-  const acts = h('div', { class: 'actions' }, h('a', { class: 'btn', href: it.url, 'data-external': '', text: 'Open on kfoundation.org' }), h('span', { class: 'reader-tools' }, h('button', { class: 'icon-btn', 'aria-label': 'Smaller text', onclick: () => size(-1), text: 'A−' }), h('button', { class: 'icon-btn', 'aria-label': 'Larger text', onclick: () => size(1), text: 'A+' })));
+  const acts = h('div', { class: 'actions' }, h('span', { class: 'reader-tools' }, h('button', { class: 'icon-btn', 'aria-label': 'Smaller text', onclick: () => size(-1), text: 'A−' }), h('button', { class: 'icon-btn', 'aria-label': 'Larger text', onclick: () => size(1), text: 'A+' })));
   const vids = (it.v || []).map((x) => IDX.video.get(x)).filter(Boolean);
   const fulls = vids.filter((v) => v.kind !== 'extract' && v.kind !== 'short');
   const extracts = vids.filter((v) => v.kind === 'extract' || v.kind === 'short');
@@ -566,9 +596,9 @@ view.about = () => {
   return h('div', { class: 'reader' }, h('h1', { text: 'About this app' }),
     h('div', { class: 'desc' },
       h('p', { text: (bridge ? 'A desktop app' : 'The web test version of the desktop app') + ' for the Krishnamurti Centre. Everything in it comes from public sources: kfoundation.org (topics, articles, transcripts, book extracts, quotes and the media archive), the Krishnamurti Foundation Trust and J. Krishnamurti Official YouTube channels, and the Urgency of Change and Krishnamurti Collection podcasts.' }),
-      h('p', { text: `This copy holds data built ${fmtDate(c.generatedAt, 'full')}.` + (bridge ? ' When the Mac is online, the app checks the live sources at startup and adds anything new.' : ' The web version shows this snapshot; it is updated when the site is rebuilt.') }),
+      h('p', { text: `This copy holds data built ${fmtDate(c.generatedAt, 'full')}.` + (bridge ? ' If the startup check is switched on and the sources can be reached, the app adds anything new at startup.' : ' The web version shows this snapshot; it is updated when the site is rebuilt.') }),
       h('p', { text: `There are no accounts, analytics or ads. Reading size and listening position stay ${WHERE}.` }),
-      h('p', { text: 'Videos play in YouTube’s embedded player; YouTube’s Terms of Service apply (https://www.youtube.com/t/terms). Fonts: Source Serif 4, Inter and Archivo Narrow, under the SIL Open Font License.' })),
+      h('p', { text: 'Videos play in YouTube’s embedded player; YouTube’s Terms of Service apply. Podcast audio streams from Podbean. The app opens no other websites. Fonts: Source Serif 4, Inter and Archivo Narrow, under the SIL Open Font License.' })),
     h('dl', { class: 'facts' }, ...Object.entries({ Topics: `${c.topics.topics} topics, ${c.topics.items} items`, Watch: `${c.watch.extracts} extracts, ${c.watch.full} full-length, ${c.watch.documentaries} documentaries, ${c.watch.subtitled} with subtitles`, Listen: `${c.listen.audioOnly} audio talks, ${c.listen.uoc} + ${c.listen.collection} podcast episodes`, Read: `${c.read.articles} articles, ${c.read.transcripts} transcripts, ${c.read.extracts} book extracts, ${c.read.quotes} quote collections` }).flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])));
 };
 function notFound() { return frag(head('Not found'), h('div', { class: 'empty', text: 'This item is not in the library. It may have been removed from the source.' })); }
@@ -599,6 +629,7 @@ function route() {
     }
   } catch (e) { console.error(e); node = frag(head('Something went wrong'), h('div', { class: 'empty', text: String(e.message || e) })); }
   main.replaceChildren(node);
+  if (ytNow && !ytNow.wrap.isConnected) stopVideo();
   for (const a of document.querySelectorAll('[data-nav]')) a.toggleAttribute('aria-current', false), a.dataset.nav === nav && a.setAttribute('aria-current', 'page');
   const h1 = main.querySelector('h1');
   document.title = (h1 ? h1.textContent + ' · ' : '') + 'Krishnamurti Foundation';
@@ -677,16 +708,14 @@ document.addEventListener('keydown', (e) => {
 $('#search-form').addEventListener('submit', (e) => { e.preventDefault(); const q = $('#q').value.trim(); location.hash = '#/search?q=' + encodeURIComponent(q); });
 let searchT;
 $('#q').addEventListener('input', () => { clearTimeout(searchT); searchT = setTimeout(() => { const q = $('#q').value.trim(); if (q.length >= 2) history.replaceState(null, '', '#/search?q=' + encodeURIComponent(q)), route(); }, 250); });
-// letter jump links and external links
+// letter jump links; any non-app link is inert
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a');
   if (!a) return;
   if (a.dataset.jump) { e.preventDefault(); const el = document.getElementById(a.dataset.jump); if (el) { el.scrollIntoView({ block: 'start' }); el.querySelector('a')?.focus({ preventScroll: true }); } return; }
+  // the app has no links to other sites; anything that is not an in-app link does nothing (never opens a browser)
   const href = a.getAttribute('href') || '';
-  if (/^https?:\/\//.test(href)) {
-    e.preventDefault();
-    if (bridge?.openExternal) bridge.openExternal(href); else window.open(href, '_blank', 'noopener');
-  }
+  if (!/^#/.test(href)) e.preventDefault();
 });
 
 // ---------- light / dark ----------
@@ -764,7 +793,7 @@ if (WEB_BUILD && !bridge && 'serviceWorker' in navigator && window.isSecureConte
 }
 function updateStatus(info) {
   const s = $('#data-status');
-  s.textContent = (WEB_BUILD ? 'Web test version · ' : '') + `Library: ${fmtDate(D.coverage.generatedAt, 'full')}` + (info?.state === 'checking' ? ' · checking for updates…' : info?.state === 'offline' || !navigator.onLine ? ' · offline' : info?.state === 'updated' ? ' · up to date' : info?.state === 'failed' ? ' · update failed, using saved copy' : '');
+  s.textContent = (WEB_BUILD ? 'Web test version · ' : '') + `Library: ${fmtDate(D.coverage.generatedAt, 'full')}` + (info?.state === 'checking' ? ' · checking for updates…' : info?.state === 'offline' || !navigator.onLine ? ' · offline' : info?.state === 'updated' || info?.state === 'current' ? ' · up to date' : '');
 }
 window.addEventListener('online', () => updateStatus());
 window.addEventListener('offline', () => updateStatus({ state: 'offline' }));

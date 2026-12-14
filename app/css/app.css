@@ -134,6 +134,7 @@ h3 { font-size: 21px; line-height: 1.15; margin: 0; font-variation-settings: 'op
 
 .row { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 12px 12px; margin: 0 -12px; border-radius: 6px; text-decoration: none; }
 .row:hover { background: var(--tint); }
+.row.unlinked:hover { background: none; }
 .row .art { width: 76px; height: 76px; object-fit: cover; background: var(--tint); border-radius: 4px; }
 .row .t { font-family: var(--serif); font-weight: 600; font-size: 19px; line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; }
 .row .m { font-size: 14px; color: var(--muted); margin-top: 3px; }
