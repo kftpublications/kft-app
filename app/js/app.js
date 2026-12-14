@@ -147,7 +147,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = fal
 
 // ---------- cards ----------
 function videoMeta(v) { return [v.pl, fmtDate(v.r, true) || fmtDate(v.d, true)].filter(Boolean).join(' · '); }
-function videoBadge(v) { return v.kind === 'short' ? 'Short' : (IDX.isAudioOnly ? IDX.isAudioOnly(v) : v._audio) ? 'Audio' : v.q4k ? 'Film · 4K' : (IDX.isDoc ? IDX.isDoc(v) : v._doc) ? 'Film' : v.aud ? 'Audio extract' : v.kind === 'extract' ? 'Extract' : v.kind === 'full' ? 'Full' : v.kind === 'podcast' ? 'Podcast' : null; }
+function videoBadge(v) { return v.kind === 'short' ? 'Short' : (IDX.isAudioOnly ? IDX.isAudioOnly(v) : v._audio) ? 'Audio' : v.q4k ? 'Documentary/Film · 4K' : (IDX.isDoc ? IDX.isDoc(v) : v._doc) ? 'Documentary/Film' : v.aud ? 'Audio extract' : v.kind === 'extract' ? 'Extract' : v.kind === 'full' ? 'Full' : v.kind === 'podcast' ? 'Podcast' : null; }
 // The first cards of a page load straight away; the rest lazily. Explicit sizes avoid layout shifts.
 let eagerLeft = 0; const EAGER = 8;
 function thumbEl(id, alt = '', label = '') {
@@ -243,7 +243,7 @@ view.home = () => {
   const articles = B ? B.articles : IDX.readKind('article').slice(0, 6);
   const tiles = h('div', { class: 'tile-grid' },
     tile('#/topics', 'Topics', `${nf.format(c.topics.topics)} topics · ${nf.format(c.topics.items)} items`),
-    tile('#/watch', 'Watch', `${nf.format(c.watch.extracts)} extracts · ${nf.format(c.watch.full)} full-length · ${nf.format(c.watch.documentaries)} films`),
+    tile('#/watch', 'Watch', `${nf.format(c.watch.extracts)} extracts · ${nf.format(c.watch.full)} full-length · ${nf.format(c.watch.documentaries)} documentaries/films`),
     tile('#/listen', 'Listen', `${nf.format(c.listen.audioOnly)} audio talks · ${nf.format(c.listen.podcastEpisodes)} podcast episodes`),
     tile('#/read', 'Read', `${nf.format(c.read.articles)} articles · ${nf.format(c.read.transcripts)} transcripts · ${nf.format(c.read.extracts)} book extracts`));
   return frag(
@@ -386,7 +386,7 @@ function topicItemRow(i) {
 }
 
 // Watch
-const WATCH_TABS = [['extracts', 'Extracts'], ['full', 'Full-length videos'], ['documentaries', 'Documentaries'], ['subtitles', 'Subtitles']];
+const WATCH_TABS = [['extracts', 'Extracts'], ['full', 'Full-length videos'], ['documentaries', 'Documentaries/Films'], ['subtitles', 'Subtitles']];
 const WATCH_LEDE = {
   extracts: 'Short extracts from talks and dialogues, as labelled “Video extract” on kfoundation.org, plus YouTube Shorts.',
   full: 'Complete talks, discussions, dialogues and seminars, as labelled “Full video” on kfoundation.org.',
@@ -808,7 +808,7 @@ view.about = () => {
       h('p', { text: `This copy holds data built ${fmtDate(c.generatedAt, 'full')}.` + (bridge ? ' If the startup check is switched on and the sources can be reached, the app adds anything new at startup.' : ' The web version shows this snapshot; it is updated when the site is rebuilt.') }),
       h('p', { text: `There are no accounts, analytics or ads. Reading size and listening position stay ${WHERE}.` }),
       h('p', { text: 'Videos play in YouTube’s embedded player; YouTube’s Terms of Service apply. Podcast audio streams from Podbean. The app opens no other websites. Fonts: Source Serif 4, Inter and Archivo Narrow, under the SIL Open Font License.' })),
-    h('dl', { class: 'facts' }, ...Object.entries({ Topics: `${c.topics.topics} topics, ${c.topics.items} items`, Watch: `${c.watch.extracts} extracts, ${c.watch.full} full-length, ${c.watch.documentaries} documentaries, ${c.watch.subtitled} with subtitles`, Listen: `${c.listen.audioOnly} audio talks, ${c.listen.uoc} + ${c.listen.collection} podcast episodes`, Read: `${c.read.articles} articles, ${c.read.transcripts} transcripts, ${c.read.extracts} book extracts, ${c.read.quotes} quote collections` }).flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])));
+    h('dl', { class: 'facts' }, ...Object.entries({ Topics: `${c.topics.topics} topics, ${c.topics.items} items`, Watch: `${c.watch.extracts} extracts, ${c.watch.full} full-length, ${c.watch.documentaries} documentaries/films, ${c.watch.subtitled} with subtitles`, Listen: `${c.listen.audioOnly} audio talks, ${c.listen.uoc} + ${c.listen.collection} podcast episodes`, Read: `${c.read.articles} articles, ${c.read.transcripts} transcripts, ${c.read.extracts} book extracts, ${c.read.quotes} quote collections` }).flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])));
 };
 function notFound() { return frag(head('Not found'), h('div', { class: 'empty', text: 'This item is not in the library. It may have been removed from the source.' })); }
 
