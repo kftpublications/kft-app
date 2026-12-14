@@ -70,9 +70,9 @@ The app works offline from first launch (all texts, the topic index, video and p
 
 The zips are built on Linux with `@electron/packager`. `npm run package` checks every zip afterwards (`scripts/check-mac-zip.mjs`): the framework symlinks are stored as symlinks (`zip -y`), executable bits are kept, `Info.plist` names the right executable, and Electron's arm64 binaries still carry their valid ad-hoc "linker-signed" signatures (every page hash matches). What Linux cannot produce is a signature for the **bundle as a whole** (`Contents/_CodeSignature/CodeResources`, sealing `Info.plist` and the resources). Without it, and with the quarantine flag a browser adds to downloads, Gatekeeper on Apple silicon typically reports the app as "damaged" or refuses to open it with no useful message. `codesign --force --deep --sign -` on the Mac adds that bundle signature; `xattr -cr` removes the quarantine flag.
 
-Ad-hoc signing the bundle on Linux would need an extra tool that is not used here, such as `rcodesign` (apple-codesign). The packager also skips Electron's asar integrity digest on Linux for the same reason (it would need `codesign` to re-sign the framework).
+Ad-hoc signing the bundle on Linux would need an extra tool that is not used here, such as `rcodesign` (apple-codesign). The app is packaged without asar (plain files in `Contents/Resources/app`) so that the main process on Electron 11 reads the bundled data, including byte ranges of `read/bodies.pack`, with ordinary file calls; there is therefore no asar integrity digest either.
 
-Signing and notarising (so the app opens without the steps above) needs an **Apple Developer ID** (Apple Developer Program, paid) and must be done on a Mac with Xcode tools: `@electron/osx-sign` then `@electron/notarize` (both come with `@electron/packager`), or `codesign` + `xcrun notarytool`. Packaging on a Mac also enables Electron's asar integrity check, which cannot be applied from Linux.
+Signing and notarising (so the app opens without the steps above) needs an **Apple Developer ID** (Apple Developer Program, paid) and must be done on a Mac with Xcode tools: `@electron/osx-sign` then `@electron/notarize` (both come with `@electron/packager`), or `codesign` + `xcrun notarytool`.
 
 ## Develop
 

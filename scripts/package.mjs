@@ -53,7 +53,9 @@ for (const t of pkg.kft.targets) {
     name: 'Krishnamurti Foundation', executableName: mac ? 'Krishnamurti Foundation' : 'krishnamurti-foundation', appBundleId: 'org.kfoundation.desktop',
     appVersion: pkg.version, buildVersion: pkg.version, appCategoryType: 'public.app-category.education',
     appCopyright: 'Krishnamurti Foundation Trust', icon: join(ROOT, 'build', mac ? 'icon.icns' : 'icon.png'),
-    asar: true, prune: false, overwrite: true, derefSymlinks: true,
+    // no asar: the app files stay plain files in Resources/app, so the main process reads them (including byte ranges of
+    // read/bodies.pack) with ordinary fs calls and never depends on Electron 11's asar fs patches
+    asar: false, prune: false, overwrite: true, derefSymlinks: true,
     ...(mac ? { extendInfo: { LSMinimumSystemVersion: t.minSystem, NSHumanReadableCopyright: 'Krishnamurti Foundation Trust' } } : {}),
   });
   const zip = join(out, `Krishnamurti-Foundation-${pkg.version}-${id}.zip`);

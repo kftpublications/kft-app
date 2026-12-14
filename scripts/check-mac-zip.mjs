@@ -61,6 +61,7 @@ for (const zip of zips.filter((f) => /-mac-/.test(f))) {
   ok(ev === t.electron, `Electron Framework version ${ev} (expected ${t.electron})`);
   const fwMin = /LSMinimumSystemVersion<\/key>\s*<string>([^<]+)/.exec(fw)?.[1];
   ok(!fwMin || Number(fwMin.split('.')[0]) * 100 + Number(fwMin.split('.')[1] || 0) <= Number(t.minSystem.split('.')[0]) * 100 + Number(t.minSystem.split('.')[1] || 0), `Electron Framework's own minimum macOS ${fwMin || '(none)'} is not above ${t.minSystem}`);
+  ok(list.some((l) => l.endsWith(`${APP}/Contents/Resources/app/src/main/main.cjs`)) && list.some((l) => l.endsWith(`${APP}/Contents/Resources/app/app/data/read/bodies.pack`)) && !list.some((l) => /app\.asar$/.test(l)), 'Resources/app holds the staged app (main.cjs bundle, data) as plain files (no asar)');
   for (const rel of ['MacOS/Krishnamurti Foundation', 'Frameworks/Krishnamurti Foundation Helper.app/Contents/MacOS/Krishnamurti Foundation Helper', 'Frameworks/Electron Framework.framework/Versions/A/Electron Framework', 'Frameworks/Electron Framework.framework/Versions/A/Libraries/libffmpeg.dylib']) {
     const s = machoSig(await readFile(join(appDir, rel)));
     if (arch === 'arm64') ok(s.kind.startsWith('ad-hoc') && s.bad === 0, `signature ${rel.split('/').pop()}: ${s.kind}, ${s.pages} pages, ${s.bad} bad, binds Info.plist/resources: ${s.specials ? 'yes' : 'no'}`);
@@ -77,7 +78,7 @@ for (const zip of zips.filter((f) => /-linux-/.test(f))) {
   const dir = `Krishnamurti Foundation-linux-${arch}`;
   ok(list.some((l) => l.startsWith('-rwx') && l.endsWith(`${dir}/krishnamurti-foundation`)), 'executable bit kept: krishnamurti-foundation');
   ok(list.some((l) => l.endsWith(`${dir}/chrome-sandbox`)), 'chrome-sandbox present (needs root:root 4755 after unzip, see deploy/linux)');
-  ok(list.some((l) => l.endsWith(`${dir}/resources/app.asar`)), 'resources/app.asar present');
+  ok(list.some((l) => l.endsWith(`${dir}/resources/app/package.json`)) && list.some((l) => l.endsWith(`${dir}/resources/app/app/data/read/bodies.pack`)), 'resources/app with the bundled data (no asar)');
   const v = (await readFile(join(DIST, dir, 'version'), 'utf8').catch(() => '')).trim();
   ok(v === t.electron, `Electron version ${v} (expected ${t.electron})`);
 }

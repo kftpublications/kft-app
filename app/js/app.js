@@ -1036,6 +1036,7 @@ async function start() {
   updateStatus();
   window.addEventListener('hashchange', route);
   route();
+  window.__homeAt = performance.now(); // for tests/bench.mjs: what was fetched before the first page was drawn
   startIdle();
   // the library indexes: right away when another page was opened (route() asked for them), otherwise when idle
   idle(() => ensureData().then(() => idle(buildSearch)).catch(() => {}));

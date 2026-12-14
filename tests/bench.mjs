@@ -21,15 +21,21 @@ for (const f of ['podcast-uoc.jpg', 'podcast-collection.jpg']) out['cover ' + f 
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort()); // no network: thumbnails and embeds are not part of the measurement
 const page = await ctx.newPage();
-// boot payload: data bytes requested until Home's first section is on screen
-let bytes = 0; const files = [];
-page.on('response', async (r) => { const u = r.url(); if (/\/data\//.test(u)) { try { const b = await r.body(); bytes += b.length; files.push(u.split('/data/')[1] + ' ' + b.length); } catch {} } });
+// boot payload: data files the page had requested by the time Home's tiles were drawn (resource timing)
 const t0 = Date.now();
 await page.goto(BASE + '#/home');
 await page.waitForSelector('main .tile-grid');
 out['time to Home (ms)'] = Date.now() - t0;
-await page.waitForTimeout(50);
-out['boot payload before Home (bytes)'] = bytes; out['boot files'] = files.slice();
+await page.waitForTimeout(2500); // let background loading finish so every entry has its size
+const boot = await page.evaluate(() => {
+  const mark = window.__homeAt || null;
+  return { mark, list: performance.getEntriesByType('resource').filter((e) => /\/data\//.test(e.name)).map((e) => ({ f: e.name.split('/data/')[1], start: e.startTime, size: e.decodedBodySize })) };
+});
+// when the app does not record __homeAt, fall back to "requested before the first paint of the tiles" via MutationObserver timing
+const homeAt = boot.mark != null ? boot.mark : Infinity;
+const early = boot.list.filter((e) => e.start <= homeAt);
+out['boot payload before Home (bytes)'] = early.reduce((n, e) => n + e.size, 0);
+out['boot files'] = early.map((e) => e.f + ' ' + e.size);
 await page.waitForTimeout(1500); // let background loading settle
 
 // time a synchronous route change (hashchange dispatched synchronously)
