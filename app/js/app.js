@@ -197,57 +197,118 @@ function resolveRef(r) {
 }
 
 // Topics
+// Opening line of a Key Topic's first text passage, cut cleanly: the first sentence if short enough, else whole words + "…".
+function clipText(x, max = 120) {
+  const s = String(x || '').replace(/\s+/g, ' ').trim();
+  const m = /^(.{24,}?[.?!’”])(?=\s|$)/.exec(s);
+  if (m && m[1].length <= max) return m[1];
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max + 1);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > 40 ? cut.slice(0, sp) : s.slice(0, max)).replace(/[\s,;:–—\-(‘“]+$/, '') + '…';
+}
+function openingLine(t) {
+  for (const s of t.featured || []) { const p = s.blocks.find((b) => b.t === 'p' && b.x); if (p) return clipText(p.x); }
+  return '';
+}
+const keyTopics = () => D.topics.topics.filter((t) => t.featured);
+const topicHref = (t) => `#/topics/${encodeURIComponent(t.id)}`;
 view.topics = () => {
   const ts = D.topics.topics;
-  const featured = ts.filter((t) => t.featured);
+  const featured = keyTopics();
   const letters = {};
   for (const t of ts) { const L = (norm(t.name).replace(/[^a-z0-9]/g, '')[0] || '#').toUpperCase(); (letters[L] ||= []).push(t); }
   for (const L in letters) letters[L].sort((a, b) => norm(a.name).replace(/[^a-z0-9 ]/g, '').localeCompare(norm(b.name).replace(/[^a-z0-9 ]/g, '')));
   const keys = Object.keys(letters).sort();
   const filter = h('input', { type: 'search', placeholder: 'Filter topics', 'aria-label': 'Filter topics' });
   const idx = h('div', { class: 'topic-index' });
+  const az = h('nav', { class: 'az', 'aria-label': 'Jump to letter' }, keys.map((L) => h('a', { href: '#L-' + L, 'data-jump': 'L-' + L, text: L })));
   function renderIdx() {
     idx.replaceChildren();
+    const shown = new Set();
     for (const L of keys) {
       const list = letters[L].filter((t) => matchAll(t.name, filter.value));
       if (!list.length) continue;
-      idx.append(h('div', { class: 'letter', id: 'L-' + L }, h('h3', { text: L }), list.map((t) => h('a', { href: `#/topics/${encodeURIComponent(t.id)}` }, t.name, h('span', { class: 'n', text: String(t.items.length) })))));
+      shown.add(L);
+      idx.append(h('div', { class: 'letter', id: 'L-' + L }, h('h3', { text: L }), list.map((t) => h('a', { href: topicHref(t) }, t.name, h('span', { class: 'n', text: String(t.items.length) })))));
     }
+    for (const a of az.children) { const on = shown.has(a.textContent); a.classList.toggle('off', !on); if (on) a.removeAttribute('aria-disabled'); else a.setAttribute('aria-disabled', 'true'); }
     if (!idx.children.length) idx.append(h('div', { class: 'empty', text: 'No topic matches.' }));
   }
   filter.addEventListener('input', renderIdx);
   renderIdx();
   return frag(
     head('Topics', `${nf.format(ts.length)} topics · ${nf.format(D.coverage.topics.items)} items`, 'The Key Topics and the Index of Topics from kfoundation.org, with their videos, audios, podcasts, texts, articles and quotes.'),
-    h('section', null, h('div', { class: 'label', style: 'margin-bottom:10px', text: 'Key Topics' }), h('div', { class: 'featured-grid' }, featured.map((t) => h('a', { href: `#/topics/${encodeURIComponent(t.id)}` }, h('h3', { text: t.name }), h('div', { class: 'small muted', text: `${t.featured.length} passages · ${t.items.length} items` }))))),
-    h('section', { class: 'section' }, sectionHead('Index of Topics', null), h('div', { class: 'filters' }, filter), h('nav', { class: 'az', 'aria-label': 'Jump to letter' }, keys.map((L) => h('a', { href: '#L-' + L, 'data-jump': 'L-' + L, text: L }))), idx),
+    h('section', null, h('div', { class: 'label', style: 'margin-bottom:12px', text: 'Key Topics' }), h('div', { class: 'featured-grid key-grid' }, featured.map((t) => {
+      const line = openingLine(t);
+      return h('a', { class: 'key-tile', href: topicHref(t) }, h('h3', { text: t.name }), line ? h('p', { class: 'tile-quote', text: line }) : null, h('div', { class: 'tile-meta', text: `${t.featured.filter((s) => !s.blocks.some((b) => b.t === 'yt')).length} passages · ${t.items.length} items` }));
+    }))),
+    h('section', { class: 'section index-sec' }, sectionHead('Index of Topics', null), h('div', { class: 'index-layout' }, idx, h('aside', { class: 'az-rail', 'aria-label': 'Filter and jump to letter' }, h('div', { class: 'filters' }, filter), az))),
   );
 };
-const ITEM_GROUPS = [['VIDEO', 'Videos'], ['AUDIO', 'Audio'], ['PODCAST', 'Podcast'], ['TEXT', 'Texts'], ['ARTICLE', 'Articles'], ['QUOTES', 'Quotes']];
+// remaining topic items, grouped by type
+const TOPIC_GROUPS = [
+  ['videos', 'Videos', (i) => i.type === 'video'],
+  ['talks', 'Talks and podcasts', (i) => i.type === 'audio' || i.type === 'episode'],
+  ['texts', 'Texts', (i) => i.type === 'read'],
+  ['links', 'Links', (i) => i.type === 'link'],
+];
+const itemKey = (it) => (it.type === 'video' || it.type === 'audio' ? 'v:' : it.type === 'episode' ? 'e:' : 'r:') + (it.ref || it.url);
+// Related topics: other index topics that list the same items on kfoundation.org (at least one shared item), most shared first.
+function relatedTopics(t, max = 4) {
+  const n = new Map();
+  for (const it of t.items) for (const o of IDX.topicsByRef.get(itemKey(it)) || []) if (o !== t) n.set(o, (n.get(o) || 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name, 'en', { sensitivity: 'base' })).slice(0, max);
+}
+// Book credit under a passage: plain text only (the app has no external links).
+const credit = (b) => h('p', { class: 'credit', text: b.x });
+function keyPassage(s) {
+  const body = h('div', { class: 'prose' });
+  let run = [];
+  const flush = () => { if (run.length) body.append(renderBlocks(run)); run = []; };
+  const credits = [];
+  for (const b of s.blocks) { if (b.t === 'src') { flush(); credits.push(credit(b)); } else run.push(b); }
+  flush();
+  return h('article', { class: 'kt-passage' }, h('h3', { class: 'passage-title', text: s.title }), body, credits);
+}
 view.topic = (id) => {
   const t = IDX.topic.get(id);
   if (!t) return notFound();
   recent.push('topic', id);
   const out = [head(t.name, `${t.items.length} items`), h('div', { class: 'actions' }, h('a', { class: 'btn', href: `https://kfoundation.org/topics/#${encodeURIComponent(t.id)}`, 'data-external': '', text: 'Open on kfoundation.org' }))];
   if (t.featured) {
-    const g = h('section', { class: 'group' }, h('span', { class: 'label', text: 'Key Topic' }));
-    for (const s of t.featured) {
+    const isMedia = (s) => s.blocks.some((b) => b.t === 'yt');
+    out.push(h('section', { class: 'passages', 'aria-label': 'Key Topic passages' }, h('p', { class: 'label', text: 'Key Topic' }), t.featured.filter((s) => !isMedia(s)).map(keyPassage)));
+    for (const s of t.featured.filter(isMedia)) {
       const yt = s.blocks.find((b) => b.t === 'yt');
-      if (yt) { const v = IDX.video.get(yt.id); g.append(h('details', { class: 'passage' }, h('summary', null, h('span', { class: 'label', text: s.title })), h('div', { class: 'passage-body' }, h('div', { class: 'grid' }, videoCard(v || { id: yt.id, t: s.title.replace(/^Video:\s*/i, ''), kind: 'unknown' }))))); continue; }
-      g.append(h('details', { class: 'passage' }, h('summary', null, h('span', { class: 'label', text: s.title })), h('div', { class: 'passage-body prose' }, renderBlocks(s.blocks))));
+      const v = IDX.video.get(yt.id);
+      const kind = /^audio:/i.test(s.title) ? 'Audio' : 'Video';
+      const title = s.title.replace(/^(video|audio):\s*/i, '') || v?.t || kind;
+      out.push(h('section', { class: 'group key-video', 'data-group': 'key-video' },
+        h('h2', { class: 'group-title', text: kind }),
+        h('h3', { class: 'passage-title', text: title }),
+        videoEmbed(yt.id, v?.t || title, 'inline'),
+        h('p', { class: 'small' }, h('a', { href: `#/video/${encodeURIComponent(yt.id)}`, text: v ? 'Details and transcript' : 'Video page' }))));
     }
-    out.push(g);
   }
-  for (const [lab, name] of ITEM_GROUPS) {
-    const items = t.items.filter((i) => (i.label || '').toUpperCase() === lab);
+  for (const [key, name, test] of TOPIC_GROUPS) {
+    const items = t.items.filter(test);
     if (!items.length) continue;
-    const g = h('section', { class: 'group' }, h('span', { class: 'label', text: `${name} · ${items.length}` }));
-    if (lab === 'VIDEO') g.append(h('div', { class: 'grid', 'data-grid': '' }, items.map((i) => videoCard(IDX.video.get(i.ref) || { id: i.ref, t: i.title, kind: 'unknown' }))));
+    const g = h('section', { class: 'group', 'data-group': key }, h('h2', { class: 'group-title' }, name, h('span', { class: 'n', text: nf.format(items.length) })));
+    if (key === 'videos') g.append(h('div', { class: 'grid', 'data-grid': '' }, items.map((i) => videoCard(IDX.video.get(i.ref) || { id: i.ref, t: i.title, kind: 'unknown' }))));
     else g.append(h('div', { class: 'grid rows' }, items.map(topicItemRow)));
     out.push(g);
   }
-  const other = t.items.filter((i) => !ITEM_GROUPS.some(([l]) => l === (i.label || '').toUpperCase()));
-  if (other.length) out.push(h('section', { class: 'group' }, h('span', { class: 'label', text: 'More' }), h('div', { class: 'grid rows' }, other.map(topicItemRow))));
+  if (t.featured) {
+    const ks = keyTopics(); const i = ks.indexOf(t);
+    const prev = ks[i - 1], next = ks[i + 1];
+    const rel = relatedTopics(t);
+    out.push(h('footer', { class: 'topic-foot' },
+      h('nav', { class: 'topic-pager', 'aria-label': 'Key Topics' },
+        prev ? h('a', { class: 'prev', rel: 'prev', href: topicHref(prev) }, h('span', { class: 'label', text: '← Previous Key Topic' }), h('span', { class: 'pg-name', text: prev.name })) : h('span'),
+        next ? h('a', { class: 'next', rel: 'next', href: topicHref(next) }, h('span', { class: 'label', text: 'Next Key Topic →' }), h('span', { class: 'pg-name', text: next.name })) : h('span')),
+      rel.length ? h('div', { class: 'related' }, h('h2', { class: 'group-title', text: 'Related topics' }), h('ul', null, rel.map(([o, n]) => h('li', null, h('a', { href: topicHref(o), text: o.name }), h('span', { class: 'small muted', text: ` · ${n} shared item${n === 1 ? '' : 's'}` }))))) : null));
+  }
   return frag(out);
 };
 function topicItemRow(i) {
@@ -301,11 +362,7 @@ view.video = (id) => {
   const v = IDX.video.get(id) || null;
   const title = v ? v.t : 'Video';
   recent.push('video', id);
-  const wrap = h('div', { class: 'video-wrap' });
-  const poster = h('img', { class: 'poster', src: thumb(id, 'hqdefault'), alt: '', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() });
-  const start = h('button', { class: 'start', 'aria-label': `Play ${title}` }, h('span', { text: '▶  Play video' }));
-  wrap.append(poster, start);
-  start.addEventListener('click', () => playVideo(wrap, id, title));
+  const wrap = videoEmbed(id, title);
   const facts = h('dl', { class: 'facts' });
   const fact = (k, val) => { if (val) facts.append(h('dt', { text: k }), h('dd', null, val)); };
   if (v) {
@@ -333,6 +390,16 @@ view.video = (id) => {
     h('div', { class: 'detail' }, h('div', null, acts, h('p', { class: 'small muted', text: 'Video plays from YouTube and needs an internet connection. YouTube’s terms apply: https://www.youtube.com/t/terms' })), side),
   );
 };
+// Click-to-play YouTube embed (poster first; the youtube-nocookie iframe loads only when asked)
+// inline (Key Topic pages): no poster image, only the play button, so the page carries no photograph until the video is played
+function videoEmbed(id, title, extra) {
+  const wrap = h('div', { class: 'video-wrap' + (extra ? ' ' + extra : '') });
+  const start = h('button', { class: 'start', 'aria-label': `Play ${title}` }, h('span', { text: '▶  Play video' }));
+  if (extra !== 'inline') wrap.append(h('img', { class: 'poster', src: thumb(id, 'hqdefault'), alt: '', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() }));
+  wrap.append(start);
+  start.addEventListener('click', () => playVideo(wrap, id, title));
+  return wrap;
+}
 function playVideo(wrap, id, title) {
   if (!navigator.onLine) { wrap.append(h('div', { class: 'offline', text: 'You are offline. Videos play from YouTube, so they need an internet connection.' })); return; }
   pauseAudio();
@@ -628,6 +695,15 @@ document.addEventListener('click', (e) => {
     if (bridge?.openExternal) bridge.openExternal(href); else window.open(href, '_blank', 'noopener');
   }
 });
+
+// ---------- light / dark ----------
+// Follows the system setting (prefers-color-scheme) until the toggle is used; the choice is kept in localStorage.
+const darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+const themeNow = () => document.documentElement.dataset.theme || (darkMQ?.matches ? 'dark' : 'light');
+function syncThemeToggle() { const b = $('#theme-toggle'); if (!b) return; const dark = themeNow() === 'dark'; b.setAttribute('aria-pressed', dark ? 'true' : 'false');  }
+$('#theme-toggle')?.addEventListener('click', () => { const next = themeNow() === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = next; try { localStorage.setItem('kft.theme', next); } catch {} syncThemeToggle(); });
+darkMQ?.addEventListener?.('change', syncThemeToggle);
+syncThemeToggle();
 
 // ---------- start ----------
 async function start() {
