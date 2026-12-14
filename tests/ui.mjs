@@ -89,7 +89,7 @@ async function borderCheck(page, label) {
   const r = await page.evaluate(() => {
     const bad = []; let rules = 0;
     const HAIR = '.section, .group, .topic-foot';
-    const sel = '.sidebar, .topbar, .search input, .page-head, .section-head, .tabs, .tabs a, .tile-grid, .tile, .featured-grid, .featured-grid a, .key-tile, .card, .card .thumb, .row, .btn, .chip, .icon-btn, .filters input, .filters select, .topic-index h3, .topic-index .letter, .group > .label, .group-title, details.passage, .passages, .kt-passage, .passage-title, .credit, .az-rail, .topic-pager a, .related, .theme-toggle, .reader header, .facts, .chapters li, .empty, .notice, .player, .prose blockquote, .az a, .nav a, ' + HAIR;
+    const sel = '.sidebar, .topbar, .search input, .page-head, .section-head, .tabs, .tabs a, .tile-grid, .tile, .featured-grid, .featured-grid a, .key-tile, .card, .card .thumb, .row, .btn, .chip, .icon-btn, .filters input, .filters select, .topic-index h3, .topic-index .letter, .group > .label, .group-title, details.passage, .passages, .kt-passage, .passage-title, .credit, .az-rail, .topic-pager a, .related, .theme-toggle, .theme-corner, .reader header, .facts, .chapters li, .empty, .notice, .player, .prose blockquote, .az a, .nav a, ' + HAIR;
     for (const el of document.querySelectorAll(sel)) {
       if (el === document.activeElement) continue;
       const cs = getComputedStyle(el);
@@ -245,27 +245,61 @@ for (const vp of VPS) {
   await contrastCheck(page, `${tag} topic`);
   await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(150);
   if (full) await shot(page, `topic-love-${tag}`);
-  // 8. dark mode: follows prefers-color-scheme, toggle in the sidebar footer, kept in localStorage; contrast >= 4.5:1
+  // 8. dark mode: follows prefers-color-scheme, icon toggle in the top-right corner (header row, right of search) plus the sidebar footer toggle, kept in sync, one localStorage key; contrast >= 4.5:1
   {
+    const toggleIconContrast = () => page.evaluate(() => {
+      const rgb = (s) => (s.match(/[\d.]+/g) || []).map(Number);
+      const lum = ([r, g, b]) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      const b = document.getElementById('theme-corner');
+      const svg = [...b.querySelectorAll('svg')].find((x) => getComputedStyle(x).display !== 'none');
+      let bg = [255, 255, 255]; for (let e = b; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length && (c.length < 4 || c[3] > 0.5)) { bg = c; break; } }
+      const L1 = lum(rgb(getComputedStyle(svg).color)), L2 = lum(bg);
+      return Math.round((Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05) * 100) / 100;
+    });
+    await go(page, '#/topics');
+    const c = await page.evaluate(() => {
+      const b = document.getElementById('theme-corner'), sb = document.getElementById('theme-toggle'), r = b.getBoundingClientRect(), s = document.querySelector('.topbar .search').getBoundingClientRect(), tb = document.querySelector('.topbar').getBoundingClientRect();
+      return { count: document.querySelectorAll('[data-theme-toggle]').length, inTopbar: !!b.closest('header.topbar'), sidebarInFoot: !!sb?.closest('.sidebar .side-foot'),
+        rightOfSearch: r.left >= s.right, rightGap: Math.round(window.innerWidth - r.right), inRow: r.top >= tb.top && r.bottom <= tb.bottom,
+        w: Math.round(r.width), h: Math.round(r.height), label: b.getAttribute('aria-label'), pressed: b.getAttribute('aria-pressed'), sbPressed: sb?.getAttribute('aria-pressed'), title: b.title,
+        svgs: b.querySelectorAll('svg').length, imgs: b.querySelectorAll('img').length, text: b.textContent.trim() };
+    });
+    ok(`${tag} theme toggles: corner icon button in the header row right of the search at the window's right edge, sidebar footer toggle kept`, c.count === 2 && c.inTopbar && c.sidebarInFoot && c.rightOfSearch && c.inRow && c.rightGap <= 64 && c.w <= 44 && c.h <= 44, JSON.stringify(c));
+    ok(`${tag} corner toggle: aria-label, aria-pressed, title, inline SVG icon only; both toggles not pressed in light`, c.label === 'Dark mode' && c.pressed === 'false' && c.sbPressed === 'false' && c.title === 'Dark mode' && c.svgs === 2 && c.imgs === 0 && c.text === '', JSON.stringify(c));
+    const ic1 = await toggleIconContrast(); ok(`${tag} theme toggle icon contrast >= 4.5:1 (light)`, ic1 >= 4.5, ic1);
+    if (full) { await page.mouse.move(5, 5); await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(200); await shot(page, `theme-corner-light-${tag}`); }
+    await go(page, '#/topics/love');
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.waitForTimeout(100);
-    const d = await page.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, pressed: document.getElementById('theme-toggle').getAttribute('aria-pressed') }));
-    ok(`${tag} dark mode follows prefers-color-scheme`, d.bg === 'rgb(18, 18, 18)' && d.pressed === 'true', JSON.stringify(d));
+    const d = await page.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, pressed: document.getElementById('theme-toggle').getAttribute('aria-pressed'), corner: document.getElementById('theme-corner').getAttribute('aria-pressed') }));
+    ok(`${tag} dark mode follows prefers-color-scheme (both toggles pressed)`, d.bg === 'rgb(18, 18, 18)' && d.pressed === 'true' && d.corner === 'true', JSON.stringify(d));
     await contrastCheck(page, `${tag} topic (dark)`); await borderCheck(page, `${tag} topic (dark)`);
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(150);
     if (full) await shot(page, `topic-love-dark-${tag}`);
     for (const hsh of ['#/home', '#/topics', '#/watch/subtitles', '#/read/articles']) { await go(page, hsh); await contrastCheck(page, `${tag} ${hsh.slice(2)} (dark)`); }
     await go(page, '#/topics'); await page.locator('.key-tile').first().hover(); await contrastCheck(page, `${tag} topics tile hovered (dark)`); if (full) await shot(page, `topics-dark-${tag}`);
-    await page.locator('#theme-toggle').click();
-    const t1 = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme, stored: localStorage.getItem('kft.theme'), bg: getComputedStyle(document.body).backgroundColor }));
-    ok(`${tag} theme toggle switches to light and is stored`, t1.theme === 'light' && t1.stored === 'light' && t1.bg === 'rgb(255, 255, 255)', JSON.stringify(t1));
+    await page.mouse.move(5, 5); await page.waitForTimeout(150);
+    { const t = await page.evaluate(() => ({ pressed: document.getElementById('theme-corner').getAttribute('aria-pressed'), sb: document.getElementById('theme-toggle').getAttribute('aria-pressed'), title: document.getElementById('theme-corner').title }));
+      ok(`${tag} theme toggles in dark: both pressed, corner tooltip "Light mode"`, t.pressed === 'true' && t.sb === 'true' && t.title === 'Light mode', JSON.stringify(t)); }
+    const ic2 = await toggleIconContrast(); ok(`${tag} theme toggle icon contrast >= 4.5:1 (dark)`, ic2 >= 4.5, ic2);
+    if (full) { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(200); await shot(page, `theme-corner-dark-${tag}`); }
+    await page.locator('#theme-corner').click();
+    const t1 = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme, stored: localStorage.getItem('kft.theme'), bg: getComputedStyle(document.body).backgroundColor, pressed: document.getElementById('theme-corner').getAttribute('aria-pressed'), sb: document.getElementById('theme-toggle').getAttribute('aria-pressed'), title: document.getElementById('theme-corner').title }));
+    ok(`${tag} corner toggle switches to light, is stored, sidebar toggle follows`, t1.theme === 'light' && t1.stored === 'light' && t1.bg === 'rgb(255, 255, 255)' && t1.pressed === 'false' && t1.sb === 'false' && t1.title === 'Dark mode', JSON.stringify(t1));
+    await contrastCheck(page, `${tag} topics after toggle (light)`); await borderCheck(page, `${tag} topics after toggle (light)`);
     await page.emulateMedia({ colorScheme: 'light' });
     await page.locator('#theme-toggle').click();
     await page.reload(); await page.waitForSelector('main h1');
-    const t2 = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor, pressed: document.getElementById('theme-toggle').getAttribute('aria-pressed') }));
-    ok(`${tag} dark choice survives a reload (localStorage)`, t2.theme === 'dark' && t2.bg === 'rgb(18, 18, 18)' && t2.pressed === 'true', JSON.stringify(t2));
+    const t2 = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor, pressed: document.getElementById('theme-toggle').getAttribute('aria-pressed'), corner: document.getElementById('theme-corner').getAttribute('aria-pressed'), title: document.getElementById('theme-corner').title }));
+    ok(`${tag} sidebar toggle sets dark; choice survives a reload (localStorage), both toggles pressed`, t2.theme === 'dark' && t2.bg === 'rgb(18, 18, 18)' && t2.pressed === 'true' && t2.corner === 'true' && t2.title === 'Light mode', JSON.stringify(t2));
+    await contrastCheck(page, `${tag} after reload (dark)`);
+    await page.locator('#q').focus(); await page.keyboard.press('Tab');
+    const f = await page.evaluate(() => ({ id: document.activeElement.id, outline: getComputedStyle(document.activeElement).outlineStyle, w: getComputedStyle(document.activeElement).outlineWidth }));
+    ok(`${tag} corner toggle has a visible keyboard focus outline`, f.id === 'theme-corner' && f.outline !== 'none' && parseFloat(f.w) >= 2, JSON.stringify(f));
+    await page.keyboard.press('Enter'); await page.waitForTimeout(100);
+    ok(`${tag} corner toggle works from the keyboard, sidebar toggle follows`, await page.evaluate(() => document.documentElement.dataset.theme === 'light' && localStorage.getItem('kft.theme') === 'light' && document.getElementById('theme-toggle').getAttribute('aria-pressed') === 'false'));
     await page.locator('#theme-toggle').focus();
-    ok(`${tag} theme toggle has a visible focus outline`, await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle !== 'none'));
+    ok(`${tag} sidebar toggle has a visible focus outline`, await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle !== 'none'));
     await page.evaluate(() => localStorage.removeItem('kft.theme'));
     await page.reload(); await page.waitForSelector('main h1');
   }
