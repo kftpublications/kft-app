@@ -358,6 +358,14 @@ for (const vp of VPS) {
   await go(page, '#/watch/full');
   await page.locator('[data-grid] .card').first().click();
   await page.waitForSelector('.video-wrap .start');
+  {
+    const g = await page.evaluate(() => {
+      const w = document.querySelector('.video-wrap').getBoundingClientRect(), b = document.querySelector('.video-wrap .start').getBoundingClientRect(), sp = document.querySelector('.video-wrap .start span').getBoundingClientRect();
+      return { w: [w.left, w.top, w.width, w.height], b: [b.left, b.top, b.width, b.height], dx: (sp.left + sp.width / 2) - (w.left + w.width / 2), dy: (sp.top + sp.height / 2) - (w.top + w.height / 2) };
+    });
+    ok(`${tag} poster play button covers the whole video area`, g.b.every((v, i) => Math.abs(v - g.w[i]) <= 1), JSON.stringify(g));
+    ok(`${tag} poster play label centred in the video`, Math.abs(g.dx) <= 1 && Math.abs(g.dy) <= 1, JSON.stringify(g));
+  }
   const vid = decodeURIComponent(page.url().split('#/video/')[1]);
   await page.locator('.video-wrap .start').click();
   const src = await page.locator('.video-wrap iframe').getAttribute('src');

@@ -45,6 +45,7 @@ The app reads `/Library/Application Support/Krishnamurti Foundation/config.json`
 - `kiosk` (default `true`): full screen, Dock and menu bar hidden, Cmd+Tab and the Force Quit window disabled (Electron's macOS kiosk presentation options), no Quit / Close / Hide / Minimize / Reload, no DevTools, no right-click menu.
 - `refresh` (default `true`): at startup the app checks kfoundation.org, the Podbean feeds and the published library for new items. Set it to `false` on Macs whose router only allows the streaming hosts (section 5), so the app never tries.
 - `idleMinutes` (default `20`): idle time before the app returns to Home and clears the session (search text, the open audio player, listening positions, any open video).
+- `hardwareAcceleration` (default off on these Macs): the Electron 11 build renders in software to avoid Chromium 87's black-screen GPU failures on old Macs. Set it to `true` only if video is too slow and the screen stays fine.
 
 For development run the app with `--windowed` (normal window, menus, DevTools): `"/Applications/Krishnamurti Foundation.app/Contents/MacOS/Krishnamurti Foundation" --windowed`.
 

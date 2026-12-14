@@ -8,7 +8,7 @@
 // - Centre kiosk mode by default (see config.cjs); no external links, no browser windows, a fixed network allowlist.
 // - No analytics, no accounts, no remote code.
 'use strict';
-const { app, BrowserWindow, protocol, session, ipcMain, net, Menu, powerMonitor, globalShortcut } = require('electron');
+const { app, BrowserWindow, protocol, session, ipcMain, net, Menu, powerMonitor, globalShortcut, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
@@ -29,6 +29,10 @@ const CONFIG = loadConfig({ userData: USER });
 const KIOSK = CONFIG.kiosk;
 const IS_MAC = process.platform === 'darwin';
 let allowQuit = !KIOSK; // set by the staff exit shortcut or a system shutdown
+// Chromium 87 (Electron 11) on older Macs can fail GPU compositing and show a black window: use software rendering
+// there unless config.json sets "hardwareAcceleration": true.
+const ELECTRON_MAJOR = Number(String(process.versions.electron || '0').split('.')[0]);
+if (IS_MAC && ELECTRON_MAJOR <= 11 && CONFIG.hardwareAcceleration !== true) app.disableHardwareAcceleration();
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
@@ -130,23 +134,34 @@ function lockNavigation(wc) {
   if (KIOSK) wc.on('context-menu', (e) => e.preventDefault());
 }
 function createWindow() {
+  const bounds = KIOSK ? screen.getPrimaryDisplay().bounds : null;
   win = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 1024, minHeight: 680, title: 'Krishnamurti Foundation', backgroundColor: '#ffffff', show: false,
-    kiosk: KIOSK, fullscreen: KIOSK || undefined, autoHideMenuBar: KIOSK, closable: !KIOSK, minimizable: !KIOSK,
+    ...(bounds ? { x: bounds.x, y: bounds.y } : {}), width: bounds ? bounds.width : 1440, height: bounds ? bounds.height : 900, minWidth: 1024, minHeight: 680, title: 'Krishnamurti Foundation', backgroundColor: '#ffffff', show: false,
+    // never create a hidden window already in kiosk/full screen (intermittent black screen); kiosk is entered after show()
+    kiosk: false, fullscreen: false, autoHideMenuBar: KIOSK, closable: !KIOSK, minimizable: !KIOSK,
     webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, enableRemoteModule: false, webSecurity: true, spellcheck: false, devTools: !KIOSK },
   });
   // Show the window when the page is ready, and in any case after a few seconds or if the page fails to load,
   // so a slow or failed load can never leave the app running with no visible window.
-  const reveal = () => { if (win && !win.isDestroyed() && !win.isVisible()) { win.show(); if (KIOSK) win.setKiosk(true); } };
+  const reveal = () => {
+    if (!win || win.isDestroyed() || win.isVisible()) return;
+    win.show();
+    if (KIOSK) setTimeout(() => { if (win && !win.isDestroyed() && !win.isKiosk()) win.setKiosk(true); }, 100);
+  };
   win.once('ready-to-show', reveal);
   win.webContents.once('did-fail-load', reveal);
+  if (KIOSK) {
+    const reloadWin = () => { if (win && !win.isDestroyed()) setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, 1000); };
+    app.on('gpu-process-crashed', reloadWin); // Electron 11
+    app.on('child-process-gone', (e, d) => { if (d && d.type === 'GPU') reloadWin(); }); // Electron 12+
+  }
   win.webContents.on('render-process-gone', () => { reveal(); if (KIOSK && win && !win.isDestroyed()) setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, 1000); });
   setTimeout(reveal, 4000);
   win.on('close', (e) => { if (!allowQuit) e.preventDefault(); });
   win.on('closed', () => { win = null; });
   if (KIOSK) {
     win.on('minimize', () => { win.restore(); win.focus(); });
-    win.on('leave-full-screen', () => { if (!allowQuit) win.setKiosk(true); });
+    win.on('leave-full-screen', () => { if (!allowQuit && !win.isKiosk()) win.setKiosk(true); });
     win.webContents.on('devtools-opened', () => win.webContents.closeDevTools());
   }
   win.webContents.on('before-input-event', (e, input) => {

@@ -9,6 +9,7 @@
 //   4. command-line flags: --windowed (no kiosk, DevTools allowed: for development), --kiosk, --no-refresh, --refresh,
 //      --idle-minutes=N; or the environment variable KFT_WINDOWED=1.
 // Example config.json: { "kiosk": true, "refresh": false, "idleMinutes": 20 }
+// "hardwareAcceleration": true re-enables the GPU on macOS Electron 11 (off by default there: Chromium 87 black-screen compositing on old Macs).
 'use strict';
 const { readFileSync } = require('fs');
 const { join } = require('path');
@@ -26,6 +27,7 @@ function pick(o) {
   const out = {};
   if (typeof o.kiosk === 'boolean') out.kiosk = o.kiosk;
   if (typeof o.refresh === 'boolean') out.refresh = o.refresh;
+  if (typeof o.hardwareAcceleration === 'boolean') out.hardwareAcceleration = o.hardwareAcceleration;
   const n = Number(o.idleMinutes);
   if (Number.isFinite(n) && n >= 1 && n <= 24 * 60) out.idleMinutes = Math.round(n);
   return out;
