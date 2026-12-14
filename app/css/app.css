@@ -146,8 +146,8 @@ h3 { font-size: 21px; line-height: 1.15; margin: 0; font-variation-settings: 'op
 .tile-grid { display: grid; gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .tile { background: var(--tint); border-radius: 6px; padding: 24px 24px 22px; text-decoration: none; display: flex; flex-direction: column; gap: 6px; min-height: 150px; }
 .tile:hover { background: var(--hover); }
-.tile h2 { font-size: 34px; }
-.tile .m { color: var(--muted); font-size: 15px; }
+.tile h2 { font-size: 34px; font-weight: 700; }
+.tile .m { color: var(--ink-2); font-size: 15px; font-weight: 500; }
 .tile:hover h2 { text-decoration: underline; text-underline-offset: 4px; }
 
 .btn { display: inline-flex; align-items: center; gap: 8px; border: 0; background: var(--field); color: var(--ink); padding: 9px 16px; font-family: var(--cond); font-weight: 700; text-transform: uppercase; letter-spacing: .03em; font-size: 15px; text-decoration: none; cursor: pointer; border-radius: 4px; }
