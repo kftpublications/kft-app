@@ -1,7 +1,7 @@
 /* Krishnamurti Foundation desktop app. Look follows kfoundation.org: black on white, display serif headings,
    italic serif navigation, condensed uppercase labels. No box borders: sections are separated by whitespace, soft tinted
    panels, type, and a 1 px hairline rule above each section (border-top on .section / .group / .topic-foot only).
-   Dark mode follows prefers-color-scheme, or either toggle: top-right corner icon or sidebar footer (html[data-theme]). Keyboard focus keeps a visible outline.
+   Dark mode follows prefers-color-scheme, or the sidebar toggle (html[data-theme]). Keyboard focus keeps a visible outline.
    Free fonts stand in for the site's licensed ones. */
 :root {
   --ink: #000;
@@ -71,16 +71,9 @@ button, input, select { font: inherit; color: inherit; }
 .theme-toggle::before { content: '○'; margin-right: 6px; }
 .theme-toggle[aria-pressed="true"]::before { content: '●'; }
 .theme-toggle:hover { background: var(--hover); }
-/* corner light/dark toggle: compact icon button at the right end of the top bar (moon in light mode, sun in dark mode); kept in sync with the sidebar toggle */
-.theme-corner { flex: none; margin-left: auto; display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--ink); cursor: pointer; }
-.theme-corner:hover { background: var(--field); }
-.theme-corner svg { display: block; }
-.theme-corner .ico-sun, .theme-corner[aria-pressed="true"] .ico-moon { display: none; }
-.theme-corner[aria-pressed="true"] .ico-sun { display: block; }
-.theme-corner:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .main-col { min-width: 0; display: flex; flex-direction: column; }
-.topbar { position: sticky; top: 0; z-index: 5; background: var(--topbar); padding: 18px clamp(24px, 3vw, 56px) 14px; display: flex; align-items: center; gap: 16px; }
-.search { position: relative; flex: 1 1 auto; min-width: 0; max-width: 760px; }
+.topbar { position: sticky; top: 0; z-index: 5; background: var(--topbar); padding: 18px clamp(24px, 3vw, 56px) 14px; }
+.search { position: relative; max-width: 760px; }
 .search input { width: 100%; border: 0; border-radius: 6px; padding: 11px 44px 11px 16px; background: var(--field); font-size: 16px; }
 .search input::placeholder { color: var(--muted); opacity: 1; }
 .search input:focus { background: var(--paper); }

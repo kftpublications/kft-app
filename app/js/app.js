@@ -700,9 +700,8 @@ document.addEventListener('click', (e) => {
 // Follows the system setting (prefers-color-scheme) until the toggle is used; the choice is kept in localStorage.
 const darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 const themeNow = () => document.documentElement.dataset.theme || (darkMQ?.matches ? 'dark' : 'light');
-// Two toggles (corner icon #theme-corner, sidebar footer #theme-toggle) share one state and one key.
-function syncThemeToggle() { const dark = themeNow() === 'dark'; for (const b of document.querySelectorAll('[data-theme-toggle]')) { b.setAttribute('aria-pressed', dark ? 'true' : 'false'); if (b.id === 'theme-corner') b.title = dark ? 'Light mode' : 'Dark mode'; } }
-for (const b of document.querySelectorAll('[data-theme-toggle]')) b.addEventListener('click', () => { const next = themeNow() === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = next; try { localStorage.setItem('kft.theme', next); } catch {} syncThemeToggle(); });
+function syncThemeToggle() { const b = $('#theme-toggle'); if (!b) return; const dark = themeNow() === 'dark'; b.setAttribute('aria-pressed', dark ? 'true' : 'false');  }
+$('#theme-toggle')?.addEventListener('click', () => { const next = themeNow() === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = next; try { localStorage.setItem('kft.theme', next); } catch {} syncThemeToggle(); });
 darkMQ?.addEventListener?.('change', syncThemeToggle);
 syncThemeToggle();
 
