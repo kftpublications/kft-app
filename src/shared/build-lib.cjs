@@ -4,6 +4,8 @@
 // All site text is treated as data: it is reduced to plain-text blocks here and always escaped / set via
 // textContent in the UI. Nothing is invented: every item comes from a public source listed in SOURCES.
 
+const { OEMBED, fixPlace, fixLangs } = require('./curation.cjs');
+
 const SOURCES = {
   pub: 'https://kftpublications.github.io/kft-app/data/',
   wp: 'https://kfoundation.org/wp-json/wp/v2/',
@@ -253,17 +255,18 @@ async function buildData(io, { mode = 'full', prev = null, since = null } = {}) 
     for (const r of idx?.rows || []) {
       if (seenV.has(r.id)) continue; seenV.add(r.id);
       const a = byYt.get(r.id);
-      const v = { id: r.id, t: clean(r.t), ch, kind: r.kind || 'unknown' };
+      // the archive's own title (clean, complete) wins over the YouTube upload title ("J. Krishnamurti - … - …", often cut with "...")
+      const v = { id: r.id, t: clean((a && a.t) || r.t), ch, kind: r.kind || 'unknown' };
       if (r.d) v.d = r.d;
       if (r.k) v.k = r.k;
       if (r.fm || a?.fm) v.fm = r.fm || a.fm;
       if (r.sh) v.sh = 1;
       if (r.f) v.f = r.f;
-      if (r.pl || a?.pl) v.pl = clean(r.pl || a.pl);
+      if (r.pl || a?.pl) v.pl = fixPlace(clean(r.pl || a.pl));
       if (r.y) v.y = r.y;
       if (r.r || a?.r) v.r = r.r || a.r;
       if (r.s) v.s = r.s;
-      if (a) { v.ar = a.id; if (a.s) v.as = a.s; if (a.g?.length) v.g = a.g; if (a.a?.length) v.au = a.a; if (a.cl?.length) v.cl = a.cl; if (a.tr) v.tr = a.tr; }
+      if (a) { v.ar = a.id; if (a.s) v.as = a.s; if (a.g?.length) v.g = a.g; if (a.a?.length) v.au = a.a; if (a.cl?.length) v.cl = fixLangs(a.cl); if (a.tr) v.tr = a.tr; }
       videos.push(v);
     }
   }
@@ -271,16 +274,43 @@ async function buildData(io, { mode = 'full', prev = null, since = null } = {}) 
   for (const a of archive.rows) {
     if (!a.y || seenV.has(a.y)) continue; seenV.add(a.y);
     const v = { id: a.y, t: clean(a.t), ch: a.ch || 'other', kind: a.fm === 'extract' ? 'extract' : a.fm ? 'full' : 'unknown', fm: a.fm, ar: a.id, as: a.s };
-    if (a.r) v.r = a.r; if (a.pl) v.pl = clean(a.pl); if (a.g?.length) v.g = a.g; if (a.a?.length) v.au = a.a; if (a.cl?.length) v.cl = a.cl; if (a.tr) v.tr = a.tr; if (a.h) v.hidden = 1;
+    if (a.r) v.r = a.r; if (a.pl) v.pl = fixPlace(clean(a.pl)); if (a.g?.length) v.g = a.g; if (a.a?.length) v.au = a.a; if (a.cl?.length) v.cl = fixLangs(a.cl); if (a.tr) v.tr = a.tr; if (a.h) v.hidden = 1;
     videos.push(v);
   }
   const vById = new Map(videos.map((v) => [v.id, v]));
+  const filmGenre = Number(Object.keys(genres).find((k) => /^film$/i.test(genres[k]))) || null;
+  const extractsGenre = Number(Object.keys(genres).find((k) => /^extracts$/i.test(genres[k]))) || null;
+  // Urgency of Change episodes uploaded to YouTube (podcast mirrors): not Watch extracts; linked to the episode in Listen
+  for (const v of videos) {
+    const m = /^(?:Urgency of Change - )?The Krishnamurti Podcast - Ep\. (\d+)\b/.exec(v.t);
+    if (m || v.k === 'podcast') { v.kind = 'podcast'; if (m) v.pod = Number(m[1]); }
+  }
+  // The Real Revolution (4K): the eight 2025 uploads of the 1966 film series, listed as extracts by the channel feed.
+  // They are full-length films: same series as the archive's "1. Where are we going?" … "8. The end of conflict" (Film, 1966).
+  const rrOld = new Map();
+  for (const v of videos) { const m = /^(\d)\. /.exec(v.t); if (m && v.fm === 'full-video' && filmGenre && (v.g || []).indexOf(filmGenre) >= 0 && String(v.r || '').slice(0, 4) === '1966') rrOld.set(Number(m[1]), v); }
+  for (const v of videos) {
+    const m = /—\s*The Real Revolution \(4K\).*\(Ep\. (\d)\/8\)/.exec(v.t);
+    if (!m) continue;
+    const n = Number(m[1]); const old = rrOld.get(n);
+    v.kind = 'full'; v.fm = 'full-video'; v.q4k = 1; v.ser = 'The Real Revolution'; v.part = n; v.parts = 8;
+    if (filmGenre) v.g = [filmGenre];
+    if (old) { v.alt = old.id; old.alt = v.id; if (old.r) v.r = old.r; if (old.pl) v.pl = old.pl; }
+  }
+  for (const [n, old] of rrOld) { old.ser = 'The Real Revolution'; old.part = n; old.parts = 8; }
+  // compilations released after 1986 (Krishnamurti died in February 1986): the year is the release year, not a recording
+  // date. The 1997 series is numbered 1–12 in its titles.
+  const comp97 = videos.filter((v) => extractsGenre && (v.g || []).indexOf(extractsGenre) >= 0 && v.fm === 'full-video' && /^\d+\. /.test(v.t) && String(v.r || '').slice(0, 4) === '1997');
+  for (const v of videos) if (Number(String(v.r || '').slice(0, 4)) > 1986) v.rel = 1;
+  for (const v of comp97) { v.part = Number(/^(\d+)\./.exec(v.t)[1]); v.parts = comp97.length; v.cmp = 1; }
+  // audio extracts: "(Audio)" in the archive title
+  for (const v of videos) if (v.kind === 'extract' && /\(Audio\)\s*$/.test(v.t)) v.aud = 1;
 
   // 3. Podcasts: published JSON, plus any newer RSS items
   const shows = {};
   for (const [key, file] of [['uoc', 'podcasts/uoc.json'], ['collection', 'podcasts/collection.json']]) {
     const p = pub[file];
-    const eps = (p?.episodes || []).map((e) => ({ key: e.key, show: key, n: e.number, t: clean(e.title), date: e.date, dur: e.durationSec, audio: e.audioUrl, link: e.link, desc: e.description || '', theme: e.theme || undefined, series: e.series || undefined, part: e.part, parts: e.parts, place: e.place || undefined, year: e.year || undefined, chapters: (e.chapters || []).map((c) => ({ s: c.start, t: clean(c.title), src: clean(c.source || '') })) }));
+    const eps = (p?.episodes || []).map((e) => ({ key: e.key, show: key, n: e.number, t: clean(e.title), date: e.date, dur: e.durationSec, audio: e.audioUrl, link: e.link, desc: e.description || '', theme: e.theme || undefined, series: e.series || undefined, part: e.part, parts: e.parts, place: fixPlace(e.place) || undefined, year: e.year || undefined, chapters: (e.chapters || []).map((c) => ({ s: c.start, t: clean(c.title), src: clean(c.source || '') })) }));
     const rssXml = await io.text(SOURCES.rss[key]);
     let added = 0;
     if (rssXml) {
@@ -298,6 +328,7 @@ async function buildData(io, { mode = 'full', prev = null, since = null } = {}) 
     for (const e of eps) scanFlags(`podcast ${e.key}`, e.t + ' ' + e.desc, flags);
   }
   const uocByN = new Map(shows.uoc.episodes.map((e) => [e.n, e.key]));
+  for (const v of videos) if (v.pod && uocByN.has(v.pod)) v.ep = uocByN.get(v.pod);
 
   // 4. kfoundation.org pages + transcripts (REST)
   const pages = await io.listAll(SOURCES.wp + 'pages', 'id,slug,title,link,date,modified,content', mode === 'refresh' ? since : null);
@@ -322,6 +353,7 @@ async function buildData(io, { mode = 'full', prev = null, since = null } = {}) 
     pageBySlug.set(slug, it);
     it._raw = raw;
   }
+  const pagesSeen = [...pageBySlug.values()];
   // classify pages
   const isTranscriptPage = (it) => /^Transcript of/i.test(it.source) || /-transcript$/.test(it.slug);
   const isExtract = (it) => !!it.source && !isTranscriptPage(it);
@@ -360,7 +392,7 @@ async function buildData(io, { mode = 'full', prev = null, since = null } = {}) 
     const arch = trToArchive.get(slug) || [];
     const a0 = arch.find((a) => a.fm !== 'extract') || arch[0];
     const it = { id: 't' + t.id, slug, url: t.link, title: clean(t.title?.rendered || ''), source: '', kind: 'transcript', date: (t.date || '').slice(0, 10), modified: t.modified, words: blocks.reduce((n, b) => n + (b.x ? b.x.split(' ').length : 0), 0) };
-    if (a0) { if (a0.r) it.rec = a0.r; if (a0.pl) it.place = clean(a0.pl); if (a0.g?.length) it.g = a0.g; }
+    if (a0) { if (a0.r) it.rec = a0.r; if (a0.pl) it.place = fixPlace(clean(a0.pl)); if (a0.g?.length) it.g = a0.g; }
     const vids = arch.filter((a) => a.y).map((a) => a.y);
     if (vids.length) it.v = [...new Set(vids)];
     bodies.set(it.id, blocks);
@@ -375,11 +407,37 @@ async function buildData(io, { mode = 'full', prev = null, since = null } = {}) 
       bodies.set(it.id, q.blocks); read.set(it.id, it);
     }
   }
+  // Transcript pages (p…) on kfoundation.org that duplicate a kft_transcript (t…) entry: same text. Found in a full build
+  // from the bodies (identical opening, or most of the first 400 words shared and the same year); kept in the index as
+  // dupOf so refreshes keep them out. Topic links to a duplicate page open the transcript entry instead.
+  const dupOf = Object.assign({}, (prev && prev.readIndex && prev.readIndex.dupOf) || {});
+  if (mode === 'full') Object.assign(dupOf, findDuplicatePages([...read.values()], bodies));
+  for (const pid of Object.keys(dupOf)) { if (read.has(pid) && read.has(dupOf[pid])) { read.delete(pid); bodies.delete(pid); } }
+  // The Real Revolution transcripts belong to the 1966 films (both versions)
+  for (const v of videos) {
+    if (v.ser !== 'The Real Revolution' || !v.part) continue;
+    const it = [...read.values()].find((i) => i.slug === 'the-real-revolution-part-' + v.part);
+    if (!it) continue;
+    v.tr = it.slug;
+    it.v = [...new Set([...(it.v || []), v.id])];
+    if (!it.rec && v.r && !v.q4k) { it.rec = v.r; it.recFrom = 'archive'; if (v.pl && !it.place) it.place = v.pl; }
+  }
+  // Recording dates for transcripts without one, only from the source's own text: the date (or year) printed in the
+  // kfoundation.org title, its "Transcript of …" source line, or its slug. Never guessed.
+  for (const it of read.values()) {
+    if (it.kind !== 'transcript') continue;
+    if (!it.rec) { const d = dateFromText(it.title) || dateFromText(it.source) || dateFromText(String(it.slug || '').replace(/-/g, ' ')); if (d) { it.rec = d.iso; it.recFrom = 'title'; if (d.yearOnly) it.recY = 1; } }
+    it.rk = recKey(it);
+  }
   const readById = read;
   const slugToRead = new Map(); for (const it of read.values()) slugToRead.set(it.slug, it);
+  for (const pid of Object.keys(dupOf)) { const t = read.get(dupOf[pid]); const slug = (prev && prev.readIndex && (prev.readIndex.dupSlugs || {})[pid]) || null; if (t && slug) slugToRead.set(slug, t); }
+  const dupSlugs = {};
+  for (const it of pagesSeen) if (dupOf[it.id]) { dupSlugs[it.id] = it.slug; if (read.get(dupOf[it.id])) slugToRead.set(it.slug, read.get(dupOf[it.id])); }
 
   // 5. Topics
   let topics = prev?.topics || null;
+  const dropped = []; const addedFromTopics = [];
   if (topicData) {
     const unresolved = [];
     const keyByName = new Map(topicData.key.map((k) => [k.name.toLowerCase(), k]));
@@ -387,10 +445,36 @@ async function buildData(io, { mode = 'full', prev = null, since = null } = {}) 
       const items = [];
       for (const l of t.links) {
         const y = ytId(l.href);
-        if (y) { const v = vById.get(y); items.push({ type: l.label === 'AUDIO' ? 'audio' : 'video', ref: y, label: l.label, title: v?.t || l.text }); continue; }
+        if (y) {
+          let v = vById.get(y);
+          const oe = OEMBED[y];
+          // never show a dead embed: hidden archive videos and videos YouTube reports as not embeddable/private are left out
+          if ((v && v.hidden) || (oe && !oe.ok)) { dropped.push({ topic: t.name, ref: y, title: l.text, why: v && v.hidden ? 'hidden in the archive' + (oe ? '; ' + oe.note : '') : oe.note }); continue; }
+          if (!v) {
+            // a Topic video missing from the library: added with the Topics index title (YouTube oEmbed confirms it plays)
+            v = { id: y, t: l.text, ch: oe && /^J\. Krishnamurti - Official/.test(oe.author) ? 'official' : oe && /Krishnamurti Foundation Trust/.test(oe.author) ? 'kft' : 'other', kind: oe && /#shorts/i.test(oe.title) ? 'short' : 'topic', src: 'topics' };
+            if (oe && /#shorts/i.test(oe.title)) v.sh = 1;
+            videos.push(v); vById.set(y, v); addedFromTopics.push(y);
+          }
+          // the archive's format decides audio vs video: "Full audio" talks are audio even if the topic says VIDEO;
+          // extracts the Topics index labels AUDIO are audio extracts
+          const audio = v.fm === 'full-audio' || l.label === 'AUDIO';
+          if (audio && v.fm !== 'full-audio' && v.kind !== 'full') v.aud = 1;
+          items.push({ type: audio ? 'audio' : 'video', ref: y, label: audio ? 'AUDIO' : 'VIDEO', title: v.t || l.text });
+          continue;
+        }
         const href = l.href;
         const ep = /urgency-of-change-podcast-episode-(\d+)/.exec(href);
         if (ep && uocByN.has(Number(ep[1]))) { items.push({ type: 'episode', ref: uocByN.get(Number(ep[1])), label: 'PODCAST', title: l.text }); continue; }
+        if (ep) {
+          // an episode not (yet) in the podcast feed: its YouTube upload if public, otherwise a plain row (no link to another site)
+          const n = Number(ep[1]);
+          const mirror = videos.find((v) => v.pod === n && !v.hidden);
+          if (mirror && OEMBED[mirror.id] && OEMBED[mirror.id].ok) { items.push({ type: 'video', ref: mirror.id, label: 'PODCAST', title: l.text }); continue; }
+          unresolved.push({ topic: t.name, label: l.label, href, text: l.text });
+          items.push({ type: 'link', label: 'PODCAST', title: l.text, note: `Urgency of Change episode ${n} is not in the podcast feed yet` });
+          continue;
+        }
         const qa = /kfoundation\.org\/quotes\/?#([a-z0-9-]+)/.exec(href);
         if (qa) {
           const id = readById.has('q-' + qa[1]) ? 'q-' + qa[1] : readById.has('q-' + qa[1] + '-quotes') ? 'q-' + qa[1] + '-quotes' : null;
@@ -399,7 +483,7 @@ async function buildData(io, { mode = 'full', prev = null, since = null } = {}) 
         const r = slugToRead.get(slugKey(href));
         if (r) { items.push({ type: 'read', ref: r.id, label: l.label || r.kind.toUpperCase(), title: l.text || r.title }); continue; }
         unresolved.push({ topic: t.name, label: l.label, href, text: l.text });
-        items.push({ type: 'link', url: href, label: l.label, title: l.text });
+        items.push({ type: 'link', label: l.label, title: l.text });
       }
       const key = keyByName.get(t.name.toLowerCase());
       const out = { id: t.anchor || slugKey(t.name), name: t.name, items };
@@ -410,12 +494,13 @@ async function buildData(io, { mode = 'full', prev = null, since = null } = {}) 
     for (const k of topicData.key) if (!topics.some((t) => t.name.toLowerCase() === k.name.toLowerCase())) topics.push({ id: slugKey(k.name), name: k.name, items: [], featured: k.sections });
     topics.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
     topics.unresolved = unresolved;
+    topics.dropped = dropped;
     for (const t of topics) for (const s of t.featured || []) scanFlags('topic ' + t.name, s.blocks.map((b) => b.x || '').join(' '), flags);
   }
 
   // 6. Coverage
   const watch = {
-    extracts: videos.filter((v) => (v.kind === 'extract' || v.kind === 'short') && !v.hidden).length,
+    extracts: videos.filter((v) => isWatchExtract(v)).length,
     shorts: videos.filter((v) => v.kind === 'short' && !v.hidden).length,
     full: videos.filter((v) => isFullVideo(v)).length,
     documentaries: videos.filter((v) => isDocumentary(v, genres)).length,
@@ -425,7 +510,7 @@ async function buildData(io, { mode = 'full', prev = null, since = null } = {}) 
   const items = [...read.values()];
   const coverage = {
     version: 1, generatedAt: now,
-    topics: topics ? { topics: topics.length, featured: topics.filter((t) => t.featured).length, items: topics.reduce((n, t) => n + t.items.length, 0), itemsByType: countBy(topics.flatMap((t) => t.items), (i) => i.type), unresolvedLinks: (topics.unresolved || []).length } : null,
+    topics: topics ? { topics: topics.length, featured: topics.filter((t) => t.featured).length, items: topics.reduce((n, t) => n + t.items.length, 0), itemsByType: countBy(topics.flatMap((t) => t.items), (i) => i.type), unresolvedLinks: (topics.unresolved || []).length, droppedDeadVideos: (topics.dropped || []).length, videosAddedFromTopics: addedFromTopics.length } : null,
     watch,
     listen: { audioOnly: videos.filter((v) => isAudioOnly(v)).length, uoc: shows.uoc.count, collection: shows.collection.count, podcastEpisodes: shows.uoc.count + shows.collection.count, rssAddedSinceSnapshot: shows.uoc.rssAdded + shows.collection.rssAdded },
     read: { articles: items.filter((i) => i.kind === 'article').length, transcripts: items.filter((i) => i.kind === 'transcript').length, extracts: items.filter((i) => i.kind === 'extract').length, quotes: items.filter((i) => i.kind === 'quotes').length, total: items.length },
@@ -435,14 +520,48 @@ async function buildData(io, { mode = 'full', prev = null, since = null } = {}) 
     warnings: warn.length,
   };
   const catalog = { version: 1, generatedAt: now, genres, audiences, videos };
-  const readIndex = { version: 1, generatedAt: now, articleSlugs: [...articleSlugs], items };
-  return { catalog, shows, topics: topics ? { version: 1, generatedAt: now, topics, unresolved: topics.unresolved || [] } : null, readIndex, bodies, coverage, flags, warn };
+  const readIndex = { version: 1, generatedAt: now, articleSlugs: [...articleSlugs], dupOf, dupSlugs, items };
+  return { catalog, shows, topics: topics ? { version: 1, generatedAt: now, topics, unresolved: topics.unresolved || [], dropped: topics.dropped || [], addedFromTopics } : null, readIndex, bodies, coverage, flags, warn };
 }
 
+function isWatchExtract(v) { return !v.hidden && (v.kind === 'extract' || v.kind === 'short'); }
 function isAudioOnly(v) { return !v.hidden && (v.fm === 'full-audio' || (v.k === 'audio' && v.kind !== 'extract')); }
 function isFullVideo(v) { return !v.hidden && v.kind === 'full' && !isAudioOnly(v); }
 function isDocumentary(v, genres) { return !v.hidden && v.fm === 'full-video' && (v.g || []).some((g) => /^film$/i.test(genres[g] || '')); }
 function isSubtitled(v) { return !v.hidden && Array.isArray(v.cl) && v.cl.length > 0 && !isAudioOnly(v); }
+const MONTH = { january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12 };
+// a recording date printed in a title: "4 January 1986" (or "January 4, 1986"), else a year 1920–1986 ("Ojai 1940")
+function dateFromText(s) {
+  s = String(s || '');
+  let m = /\b(\d{1,2})(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December),?\s+(19[2-8]\d)\b/i.exec(s);
+  if (m) return { iso: `${m[3]}-${String(MONTH[m[2].toLowerCase()]).padStart(2, '0')}-${m[1].padStart(2, '0')}` };
+  m = /\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(19[2-8]\d)\b/i.exec(s);
+  if (m) return { iso: `${m[3]}-${String(MONTH[m[1].toLowerCase()]).padStart(2, '0')}-${m[2].padStart(2, '0')}` };
+  m = /\b(19[2-8]\d)\b/.exec(s);
+  if (m) return { iso: `${m[1]}-01-01`, yearOnly: true };
+  return null;
+}
+// integer sort key YYYYMMDD (year-only dates: YYYY0000, after the dated talks of that year when newest first); 0 = no date
+function recKey(it) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(it.rec || '')); if (!m) return 0; return it.recY ? Number(m[1]) * 10000 : Number(m[1] + m[2] + m[3]); }
+// p… transcript pages whose text is a kft_transcript (t…) entry's text. Returns { pId: tId }.
+function findDuplicatePages(items, bodies) {
+  const words = (id) => (bodies.get(id) || []).filter((b) => b.x).map((b) => b.x).join(' ').toLowerCase().replace(/[^a-z]+/g, ' ').split(' ').filter(Boolean).slice(0, 400);
+  const tr = items.filter((i) => i.kind === 'transcript');
+  const shingles = new Map();
+  const yearOf = (i) => (dateFromText(i.title) || dateFromText(i.source) || dateFromText(String(i.slug || '').replace(/-/g, ' ')) || { iso: String(i.rec || '') }).iso.slice(0, 4);
+  for (const t of tr) { if (t.id[0] !== 't') continue; const w = words(t.id); for (let i = 0; i + 12 <= w.length; i++) { const k = w.slice(i, i + 12).join(' '); if (!shingles.has(k)) shingles.set(k, t.id); } }
+  const out = {};
+  for (const p of tr) {
+    if (p.id[0] !== 'p') continue;
+    const w = words(p.id); const c = new Map();
+    for (let i = 0; i + 12 <= w.length; i++) { const t = shingles.get(w.slice(i, i + 12).join(' ')); if (t) c.set(t, (c.get(t) || 0) + 1); }
+    let best = null; for (const [t, n] of c) if (!best || n > best[1]) best = [t, n];
+    if (!best || best[1] < 230) continue;
+    const t = items.find((i) => i.id === best[0]);
+    if (t && yearOf(p) === String(t.rec || '').slice(0, 4)) out[p.id] = t.id;
+  }
+  return out;
+}
 function countBy(arr, f) { const o = {}; for (const x of arr) { const k = f(x); o[k] = (o[k] || 0) + 1; } return o; }
 
 // Shard read bodies by kind, ~N items per shard. Returns { shards: {name: {id: blocks}}, map: {id: name} }
@@ -460,4 +579,4 @@ function shardBodies(readIndex, bodies, per = 120) {
   return { shards, map };
 }
 
-module.exports = { SOURCES, ALLOWED_HOSTS, assertAllowed, decode, clean, scanFlags, htmlToBlocks, tidyBlocks, isoNow, stripPageTitle, parseToggles, parseTopicsPage, parseArticlesPage, parseQuotesPage, parseRss, buildData, isAudioOnly, isFullVideo, isDocumentary, isSubtitled, shardBodies };
+module.exports = { isWatchExtract, dateFromText, recKey, findDuplicatePages, SOURCES, ALLOWED_HOSTS, assertAllowed, decode, clean, scanFlags, htmlToBlocks, tidyBlocks, isoNow, stripPageTitle, parseToggles, parseTopicsPage, parseArticlesPage, parseQuotesPage, parseRss, buildData, isAudioOnly, isFullVideo, isDocumentary, isSubtitled, shardBodies };

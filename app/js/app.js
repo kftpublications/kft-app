@@ -43,14 +43,24 @@ async function loadAll() {
   D.shardCache.clear();
   buildIndexes();
 }
+// Sorting and filtering work on keys computed once per data load: integer YYYYMMDD dates, one ASCII-folded text per
+// item, a single cached collator, and canonical orders sorted once per list (filtering keeps their order).
+const COLL = new Intl.Collator('en', { sensitivity: 'base' });
+const ymdInt = (s) => { const m = /(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? Number(m[1] + m[2] + m[3]) : 0; };
+const toks = (q) => norm(q).split(/\s+/).filter(Boolean);
+const hasAll = (hay, ts) => { for (let i = 0; i < ts.length; i++) if (hay.indexOf(ts[i]) < 0) return false; return true; };
 function buildIndexes() {
   const g = D.catalog.genres || {};
+  for (const v of D.catalog.videos) { v._r = v.rel ? 0 : ymdInt(v.r); // a post-1986 release year is not a recording date
+    v._d = ymdInt(v.d); v._hay = norm(`${v.t} ${v.pl || ''} ${ymd(v.r) || ''} ${ymd(v.d) || ''}`); }
   IDX.video = new Map(D.catalog.videos.map((v) => [v.id, v]));
   IDX.genreName = (v) => (v.g || []).map((x) => g[x]).filter(Boolean);
   IDX.isAudioOnly = (v) => !v.hidden && (v.fm === 'full-audio' || (v.k === 'audio' && v.kind !== 'extract'));
   IDX.isFull = (v) => !v.hidden && v.kind === 'full' && !IDX.isAudioOnly(v);
   IDX.isDoc = (v) => !v.hidden && v.fm === 'full-video' && (v.g || []).some((x) => /^film$/i.test(g[x] || ''));
   IDX.isSub = (v) => !v.hidden && Array.isArray(v.cl) && v.cl.length > 0 && !IDX.isAudioOnly(v);
+  // Watch extracts: archive "Video extract" items and YouTube Shorts; not podcast uploads (they are in Listen) or
+  // Topic videos the archive has no format for
   IDX.isExtract = (v) => !v.hidden && (v.kind === 'extract' || v.kind === 'short');
   const vids = D.catalog.videos.filter((v) => !v.hidden);
   IDX.watch = {
@@ -61,17 +71,39 @@ function buildIndexes() {
   };
   IDX.audioOnly = vids.filter(IDX.isAudioOnly);
   IDX.episode = new Map();
-  for (const s of Object.values(D.podcasts.shows)) for (const e of s.episodes) IDX.episode.set(e.key, e);
+  for (const s of Object.values(D.podcasts.shows)) for (const e of s.episodes) { e._hay = norm(`${e.t} ${e.theme || ''} ${e.series || ''} ${e.place || ''} ${e.year || ''}`); IDX.episode.set(e.key, e); }
+  for (const i of D.read.items) i._hay = norm(`${i.title} ${i.source || ''} ${i.place || ''} ${ymd(i.rec) || ''} ${i.slug || ''}`);
   IDX.readItem = new Map(D.read.items.map((i) => [i.id, i]));
   IDX.readBySlug = new Map(D.read.items.map((i) => [i.slug, i]));
-  IDX.readKind = (k) => D.read.items.filter((i) => i.kind === k);
+  const byKind = {};
+  for (const i of D.read.items) (byKind[i.kind] = byKind[i.kind] || []).push(i);
+  IDX.readKind = (k) => byKind[k] || [];
   IDX.topic = new Map(D.topics.topics.map((t) => [t.id, t]));
   IDX.topicsByRef = new Map();
-  for (const t of D.topics.topics) for (const it of t.items) { const k = (it.type === 'video' || it.type === 'audio' ? 'v:' : it.type === 'episode' ? 'e:' : 'r:') + (it.ref || it.url); if (!IDX.topicsByRef.has(k)) IDX.topicsByRef.set(k, []); IDX.topicsByRef.get(k).push(t); }
-  IDX.search = null; // built lazily
+  for (const t of D.topics.topics) { t._n = norm(t.name); for (const it of t.items) { const k = (it.type === 'video' || it.type === 'audio' ? 'v:' : it.type === 'episode' ? 'e:' : 'r:') + (it.ref || it.url); if (!IDX.topicsByRef.has(k)) IDX.topicsByRef.set(k, []); IDX.topicsByRef.get(k).push(t); } }
+  IDX.orders = new Map();
+  IDX.search = null; // built when idle (or on first search)
 }
-const sortDate = (v) => ymd(v.d) || ymd(v.r) || '';
-const byNewest = (a, b) => sortDate(b).localeCompare(sortDate(a));
+// canonical orders of a list, sorted once and cached: new = newest recording first (undated last, newest upload first),
+// old = oldest recording first, up = most recently uploaded to YouTube first, az = title
+const VIDEO_SORTS = {
+  new: (a, b) => (b._r - a._r) || (b._d - a._d),
+  old: (a, b) => ((a._r || 99999999) - (b._r || 99999999)) || (b._d - a._d),
+  up: (a, b) => (b._d - a._d) || (b._r - a._r),
+  az: (a, b) => COLL.compare(a.t, b.t),
+};
+// transcripts: recording date newest first (rk = YYYYMMDD from the data; undated after all dated ones, by title)
+const READ_SORTS = {
+  new: (a, b) => ((b.rk || 0) - (a.rk || 0)) || COLL.compare(a.title, b.title),
+  old: (a, b) => ((a.rk || 99999999) - (b.rk || 99999999)) || COLL.compare(a.title, b.title),
+  az: (a, b) => COLL.compare(a.title, b.title),
+};
+function ordered(list, key, sorts) {
+  let m = IDX.orders.get(list);
+  if (!m) { m = {}; IDX.orders.set(list, m); }
+  if (!m[key]) m[key] = sorts[key] ? list.slice().sort(sorts[key]) : list;
+  return m[key];
+}
 
 async function readBody(item) {
   if (!item?.sh) return null;
@@ -94,7 +126,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = fal
 
 // ---------- cards ----------
 function videoMeta(v) { return [v.pl, fmtDate(v.r, true) || fmtDate(v.d, true)].filter(Boolean).join(' · '); }
-function videoBadge(v) { return v.kind === 'short' ? 'Short' : IDX.isAudioOnly(v) ? 'Audio' : IDX.isDoc(v) ? 'Film' : v.kind === 'extract' ? 'Extract' : v.kind === 'full' ? 'Full' : null; }
+function videoBadge(v) { return v.kind === 'short' ? 'Short' : IDX.isAudioOnly(v) ? 'Audio' : v.q4k ? 'Film · 4K' : IDX.isDoc(v) ? 'Film' : v.aud ? 'Audio extract' : v.kind === 'extract' ? 'Extract' : v.kind === 'full' ? 'Full' : v.kind === 'podcast' ? 'Podcast' : null; }
 function thumbEl(id, alt = '', label = '') {
   const wrap = h('div', { class: 'thumb' });
   const img = h('img', { src: thumb(id), alt, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
@@ -156,7 +188,8 @@ function select(label, options, value) {
   const el = h('select', { 'aria-label': label }, ...options.map(([v, t]) => h('option', { value: v, selected: v === value ? true : null, text: t })));
   return { label, el };
 }
-const matchAll = (hay, q) => { const toks = norm(q).split(/\s+/).filter(Boolean); if (!toks.length) return true; const s = norm(hay); return toks.every((t) => s.includes(t)); };
+// filter a pre-sorted list by the words typed (pre-normalised _hay), keeping its order
+const filterHay = (list, q, extra) => { const ts = toks(q); if (!ts.length && !extra) return list; return list.filter((x) => (!extra || extra(x)) && hasAll(x._hay, ts)); };
 
 // ---------- views ----------
 const view = {};
@@ -165,9 +198,22 @@ function head(title, count, lede) {
 }
 function sectionHead(title, href, linkText = 'See all') { return h('div', { class: 'section-head' }, h('h2', { text: title }), href ? h('a', { class: 'more', href, text: linkText }) : null); }
 
+// Home "Latest videos": newest YouTube uploads, without vertical Shorts, at most 4 of one kind (extract / full) and
+// 2 of one series, so full talks and films are not crowded out
+function homeVideos(n = 8) {
+  const pool = ordered([...IDX.watch.extracts, ...IDX.watch.full].filter((v) => v._d && v.kind !== 'short'), 'up', VIDEO_SORTS);
+  const out = []; const perKind = {}; const perSer = {};
+  for (const v of pool) {
+    const k = v.kind; if ((perKind[k] || 0) >= n / 2) continue;
+    if (v.ser && (perSer[v.ser] || 0) >= 2) continue;
+    perKind[k] = (perKind[k] || 0) + 1; if (v.ser) perSer[v.ser] = (perSer[v.ser] || 0) + 1;
+    out.push(v); if (out.length >= n) break;
+  }
+  return out;
+}
 view.home = () => {
   const c = D.coverage;
-  const latestVideos = [...IDX.watch.extracts, ...IDX.watch.full].filter((v) => v.d).sort(byNewest).slice(0, 8);
+  const latestVideos = homeVideos();
   const latestEps = [...D.podcasts.shows.uoc.episodes.slice(0, 3), ...D.podcasts.shows.collection.episodes.slice(0, 3)].sort((a, b) => String(ymd(b.date)).localeCompare(String(ymd(a.date))));
   const featured = D.topics.topics.filter((t) => t.featured);
   const tiles = h('div', { class: 'tile-grid' },
@@ -178,9 +224,9 @@ view.home = () => {
   return frag(
     h('h1', { class: 'visually-hidden', text: 'Home' }), // no visible heading block: Home starts with the section tiles; the h1 keeps one heading and the title "Home · Krishnamurti Foundation"
     tiles,
-    h('section', { class: 'section' }, sectionHead('Key Topics', '#/topics', 'All topics'), h('div', { class: 'featured-grid' }, featured.map((t) => h('a', { href: `#/topics/${encodeURIComponent(t.id)}` }, h('h3', { text: t.name }), h('div', { class: 'm small muted', text: `${t.items.length} items` }))))),
     h('section', { class: 'section' }, sectionHead('Latest videos', '#/watch'), h('div', { class: 'grid', 'data-grid': '' }, latestVideos.map(videoCard))),
     h('section', { class: 'section' }, sectionHead('Latest podcast episodes', '#/listen'), h('div', { class: 'grid rows' }, latestEps.map(episodeRow))),
+    h('section', { class: 'section' }, sectionHead('Key Topics', '#/topics', 'All topics'), h('div', { class: 'featured-grid' }, featured.map((t) => h('a', { href: `#/topics/${encodeURIComponent(t.id)}` }, h('h3', { text: t.name }), h('div', { class: 'm small muted', text: `${t.items.length} items` }))))),
     h('section', { class: 'section' }, sectionHead('Articles', '#/read/articles'), h('div', { class: 'grid rows' }, IDX.readKind('article').slice(0, 6).map(readRow))),
   );
   function tile(href, t, m) { return h('a', { class: 'tile', href }, h('h2', { text: t }), h('div', { class: 'm', text: m })); }
@@ -216,24 +262,22 @@ view.topics = () => {
   const featured = keyTopics();
   const letters = {};
   for (const t of ts) { const L = (norm(t.name).replace(/[^a-z0-9]/g, '')[0] || '#').toUpperCase(); (letters[L] ||= []).push(t); }
-  for (const L in letters) letters[L].sort((a, b) => norm(a.name).replace(/[^a-z0-9 ]/g, '').localeCompare(norm(b.name).replace(/[^a-z0-9 ]/g, '')));
+  for (const L in letters) { for (const t of letters[L]) t._k = t._n.replace(/[^a-z0-9 ]/g, ''); letters[L].sort((a, b) => a._k.localeCompare(b._k)); }
   const keys = Object.keys(letters).sort();
   const filter = h('input', { type: 'search', placeholder: 'Filter topics', 'aria-label': 'Filter topics' });
   const idx = h('div', { class: 'topic-index' });
   const az = h('nav', { class: 'az', 'aria-label': 'Jump to letter' }, keys.map((L) => h('a', { href: '#L-' + L, 'data-jump': 'L-' + L, text: L })));
+  // all topic links are built once; the filter only hides/shows them (no rebuilding of ~250 nodes per keystroke)
+  const groups = keys.map((L) => { const links = letters[L].map((t) => { const a = h('a', { href: topicHref(t) }, t.name, h('span', { class: 'n', text: String(t.items.length) })); a._t = t; return a; }); const el = h('div', { class: 'letter', id: 'L-' + L }, h('h3', { text: L }), links); idx.append(el); return { L, el, links }; });
+  const none = h('div', { class: 'empty', text: 'No topic matches.', hidden: true });
+  idx.append(none);
   function renderIdx() {
-    idx.replaceChildren();
-    const shown = new Set();
-    for (const L of keys) {
-      const list = letters[L].filter((t) => matchAll(t.name, filter.value));
-      if (!list.length) continue;
-      shown.add(L);
-      idx.append(h('div', { class: 'letter', id: 'L-' + L }, h('h3', { text: L }), list.map((t) => h('a', { href: topicHref(t) }, t.name, h('span', { class: 'n', text: String(t.items.length) })))));
-    }
+    const ts = toks(filter.value); const shown = new Set();
+    for (const g of groups) { let n = 0; for (const a of g.links) { const on = hasAll(a._t._n, ts); a.hidden = !on; if (on) n++; } g.el.hidden = !n; if (n) shown.add(g.L); }
     for (const a of az.children) { const on = shown.has(a.textContent); a.classList.toggle('off', !on); if (on) a.removeAttribute('aria-disabled'); else a.setAttribute('aria-disabled', 'true'); }
-    if (!idx.children.length) idx.append(h('div', { class: 'empty', text: 'No topic matches.' }));
+    none.hidden = shown.size > 0;
   }
-  filter.addEventListener('input', renderIdx);
+  let ft; filter.addEventListener('input', () => { clearTimeout(ft); ft = setTimeout(renderIdx, 60); });
   renderIdx();
   return frag(
     head('Topics', `${nf.format(ts.length)} topics · ${nf.format(D.coverage.topics.items)} items`, 'The Key Topics and the Index of Topics from kfoundation.org, with their videos, audios, podcasts, texts, articles and quotes.'),
@@ -256,7 +300,7 @@ const itemKey = (it) => (it.type === 'video' || it.type === 'audio' ? 'v:' : it.
 function relatedTopics(t, max = 4) {
   const n = new Map();
   for (const it of t.items) for (const o of IDX.topicsByRef.get(itemKey(it)) || []) if (o !== t) n.set(o, (n.get(o) || 0) + 1);
-  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name, 'en', { sensitivity: 'base' })).slice(0, max);
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || COLL.compare(a[0].name, b[0].name)).slice(0, max);
 }
 // Book credit under a passage: plain text only (the app has no external links).
 const credit = (b) => h('p', { class: 'credit', text: b.x });
@@ -328,7 +372,7 @@ view.watch = (tab = 'extracts', params) => {
   if (!IDX.watch[tab]) tab = 'extracts';
   const all = IDX.watch[tab];
   const genres = [...new Set(all.flatMap((v) => IDX.genreName(v)))].sort();
-  const sortSel = select('Sort', [['new', 'Newest first'], ['old', 'Oldest recordings first'], ['az', 'Title A–Z']], params.get('sort') || 'new');
+  const sortSel = select('Sort', [['new', 'Newest recordings first'], ['old', 'Oldest recordings first'], ['up', 'Recently uploaded'], ['az', 'Title A–Z']], params.get('sort') || 'new');
   const genreSel = select('Genre', [['', 'All genres'], ...genres.map((g) => [g, g])], params.get('genre') || '');
   const countEl = h('span', { class: 'result-n' });
   const list = h('div');
@@ -339,10 +383,7 @@ view.watch = (tab = 'extracts', params) => {
   const fb = filterBar({ placeholder: 'Filter by title, place or year', onChange: apply, selects: [genreSel, sortSel], countEl });
   function apply() {
     const q = fb.input.value, g = genreSel.el.value, s = sortSel.el.value;
-    let items = all.filter((v) => (!g || IDX.genreName(v).includes(g)) && (!lang || (v.cl || []).includes(lang)) && matchAll(`${v.t} ${v.pl || ''} ${ymd(v.r) || ''} ${ymd(v.d) || ''}`, q));
-    if (s === 'new') items.sort(byNewest);
-    else if (s === 'old') items.sort((a, b) => (ymd(a.r) || ymd(a.d) || '9999').localeCompare(ymd(b.r) || ymd(b.d) || '9999'));
-    else items.sort((a, b) => a.t.localeCompare(b.t, 'en', { sensitivity: 'base' }));
+    const items = filterHay(ordered(all, s, VIDEO_SORTS), q, g || lang ? (v) => (!g || IDX.genreName(v).indexOf(g) >= 0) && (!lang || (v.cl || []).indexOf(lang) >= 0) : null);
     countEl.textContent = `${nf.format(items.length)} of ${nf.format(all.length)}`;
     list.replaceChildren();
     pagedList(list, items, (v) => (tab === 'subtitles' ? subtitledCard(v) : videoCard(v)), { page: 60 });
@@ -358,15 +399,17 @@ function tabs(base, list, current, countOf) {
 
 view.video = (id) => {
   const v = IDX.video.get(id) || null;
-  const title = v ? v.t : 'Video';
+  const title = v ? v.t : topicTitle(id) || 'Video';
   const wrap = videoEmbed(id, title);
   const facts = h('dl', { class: 'facts' });
   const fact = (k, val) => { if (val) facts.append(h('dt', { text: k }), h('dd', null, val)); };
   if (v) {
-    fact('Format', { extract: 'Video extract', 'full-video': 'Full video', 'full-audio': 'Full audio (no moving images)' }[v.fm] || (v.kind === 'short' ? 'YouTube Short' : v.kind === 'full' ? 'Full length' : v.kind === 'extract' ? 'Extract' : ''));
+    fact('Format', v.aud ? 'Audio extract (no moving images)' : v.kind === 'podcast' ? 'Urgency of Change podcast episode (YouTube upload)' : v.kind === 'topic' ? 'Video listed in the Topics index' : ({ extract: 'Video extract', 'full-video': 'Full video', 'full-audio': 'Full audio (no moving images)' }[v.fm] || (v.kind === 'short' ? 'YouTube Short' : v.kind === 'full' ? 'Full length' : v.kind === 'extract' ? 'Extract' : '')) + (v.q4k ? ', 4K restoration' : ''));
+    fact('Series', v.ser ? `${v.ser}, part ${v.part} of ${v.parts}` : v.cmp ? `Part ${v.part} of a ${v.parts}-part compilation of extracts` : '');
     fact('Genre', IDX.genreName(v).join(', '));
     fact('Place', v.pl);
-    fact('Recorded', fmtDate(v.r, 'full'));
+    // a year after 1986 is a compilation's release year (Krishnamurti died in 1986); films carry the year they were filmed
+    fact(v.rel ? 'Released' : IDX.isDoc(v) && /-01-01$/.test(v.r || '') ? 'Filmed' : 'Recorded', fmtDate(v.r, 'full'));
     fact('Published on YouTube', fmtDate(v.d, 'full'));
     fact('Channel', { kft: 'Krishnamurti Foundation Trust', official: 'J. Krishnamurti – Official Channel' }[v.ch] || '');
     fact('Subtitles', (v.cl || []).map(langName).join(', '));
@@ -374,9 +417,13 @@ view.video = (id) => {
   const acts = h('div', { class: 'actions' });
   const tr = v?.tr && IDX.readBySlug.get(v.tr);
   if (tr) acts.append(h('a', { class: 'btn primary', href: `#/read/${encodeURIComponent(tr.id)}`, text: 'Read transcript' }));
+  const ep = v?.ep && IDX.episode.get(v.ep);
+  if (ep) acts.append(h('a', { class: 'btn', href: `#/episode/${encodeURIComponent(ep.key)}`, text: 'Podcast episode in Listen' }));
   const full = v?.f && IDX.video.get(v.f);
   const side = h('div', null, facts);
   if (full) side.append(h('div', { class: 'section' }, h('div', { class: 'label', style: 'margin-bottom:8px', text: 'From the full video' }), videoCard(full)));
+  const alt = v?.alt && IDX.video.get(v.alt);
+  if (alt) side.append(h('div', { class: 'section' }, h('div', { class: 'label', style: 'margin-bottom:8px', text: alt.q4k ? 'Also in 4K' : 'Original version' }), videoCard(alt)));
   const topics = IDX.topicsByRef.get('v:' + id) || [];
   if (topics.length) side.append(h('div', { class: 'section' }, h('div', { class: 'label', style: 'margin-bottom:6px', text: 'Topics' }), topics.map((t) => h('div', null, h('a', { href: `#/topics/${encodeURIComponent(t.id)}`, text: t.name })))));
   return frag(
@@ -386,6 +433,8 @@ view.video = (id) => {
     h('div', { class: 'detail' }, h('div', null, acts, h('p', { class: 'small muted', text: 'Video plays in YouTube’s embedded player and needs an internet connection. YouTube’s Terms of Service apply.' })), side),
   );
 };
+// title of a video the library does not hold, from the Topics index entry that links to it
+function topicTitle(id) { for (const t of IDX.topicsByRef.get('v:' + id) || []) for (const i of t.items) if (i.ref === id && i.title) return i.title; return ''; }
 // Click-to-play YouTube embed (poster first; the youtube-nocookie iframe loads only when asked).
 // inline (Key Topic pages): no poster image, only the play button, so the page carries no photograph until the video is played.
 // The player is driven only through its postMessage interface (enablejsapi=1, no YouTube script is loaded): when a video
@@ -448,16 +497,18 @@ view.listen = (tab = 'audio', params) => {
     const genres = [...new Set(IDX.audioOnly.flatMap((v) => IDX.genreName(v)))].sort();
     const genreSel = select('Genre', [['', 'All genres'], ...genres.map((g) => [g, g])], '');
     const sortSel = select('Sort', [['old', 'Oldest recordings first'], ['new', 'Newest recordings first'], ['az', 'Title A–Z']], 'new');
-    const fb = filterBar({ placeholder: 'Filter by title, place or year', onChange: apply, selects: [genreSel, sortSel], countEl });
+    // subtitles of the audio talks (caption languages on their kfoundation.org media pages)
+    const subLangs = countLangs(IDX.audioOnly);
+    const subSel = select('Subtitles', [['', 'Any subtitles'], ['*', `With subtitles (${nf.format(IDX.audioOnly.filter((v) => (v.cl || []).length).length)})`], ...subLangs.map(([c, n]) => [c, `Subtitles: ${langName(c)} (${nf.format(n)})`])], '');
+    const fb = filterBar({ placeholder: 'Filter by title, place or year', onChange: apply, selects: [genreSel, subSel, sortSel], countEl });
     function apply() {
-      let items = IDX.audioOnly.filter((v) => (!genreSel.el.value || IDX.genreName(v).includes(genreSel.el.value)) && matchAll(`${v.t} ${v.pl || ''} ${ymd(v.r) || ''}`, fb.input.value));
-      const s = sortSel.el.value; const key = (v) => ymd(v.r) || ymd(v.d) || '';
-      items.sort(s === 'az' ? (a, b) => a.t.localeCompare(b.t) : s === 'old' ? (a, b) => key(a).localeCompare(key(b)) : (a, b) => key(b).localeCompare(key(a)));
+      const g = genreSel.el.value, sub = subSel.el.value;
+      const items = filterHay(ordered(IDX.audioOnly, sortSel.el.value, VIDEO_SORTS), fb.input.value, g || sub ? (v) => (!g || IDX.genreName(v).indexOf(g) >= 0) && (!sub || (sub === '*' ? (v.cl || []).length > 0 : (v.cl || []).indexOf(sub) >= 0)) : null);
       countEl.textContent = `${nf.format(items.length)} of ${nf.format(IDX.audioOnly.length)}`;
       list.replaceChildren(); pagedList(list, items, audioRow, { page: 50, gridClass: 'grid rows' });
     }
     apply();
-    out.push(h('p', { class: 'notice', text: 'These recordings are on YouTube as audio with a still image. They play in the YouTube player and need a connection.' }), fb.bar, list);
+    out.push(fb.bar, list);
   } else {
     const show = D.podcasts.shows[tab];
     const playLatest = h('button', { class: 'btn primary', text: 'Play latest episode', onclick: () => playEpisode(show.episodes[0]) });
@@ -468,7 +519,7 @@ view.listen = (tab = 'audio', params) => {
     const sortSel = select('Sort', [['new', 'Newest first'], ['old', 'Oldest first']], 'new');
     const fb = filterBar({ placeholder: 'Filter episodes', onChange: apply, selects: tab === 'collection' ? [seriesSel, sortSel] : [sortSel], countEl });
     function apply() {
-      let items = show.episodes.filter((e) => matchAll(`${e.t} ${e.theme || ''} ${e.series || ''} ${e.place || ''} ${e.year || ''}`, fb.input.value));
+      let items = filterHay(show.episodes, fb.input.value);
       if (seriesSel.el.value) { const s = show.series.find((x) => x.id === seriesSel.el.value); const keys = new Set(s.episodes); items = items.filter((e) => keys.has(e.key)); items.sort((a, b) => s.episodes.indexOf(a.key) - s.episodes.indexOf(b.key)); }
       else if (sortSel.el.value === 'old') items = items.slice().reverse();
       countEl.textContent = `${nf.format(items.length)} of ${nf.format(show.count)}`;
@@ -504,15 +555,11 @@ view.read = (tab = 'articles', params) => {
   const all = IDX.readKind(def[2]);
   const countEl = h('span', { class: 'result-n' });
   const list = h('div');
-  const sortOpts = tab === 'transcripts' ? [['old', 'Oldest recordings first'], ['new', 'Newest recordings first'], ['az', 'Title A–Z']] : [['site', 'As on kfoundation.org'], ['az', 'Title A–Z']];
+  const sortOpts = tab === 'transcripts' ? [['new', 'Newest recordings first'], ['old', 'Oldest recordings first'], ['az', 'Title A–Z']] : [['site', 'As on kfoundation.org'], ['az', 'Title A–Z']];
   const sortSel = select('Sort', sortOpts, sortOpts[0][0]);
   const fb = filterBar({ placeholder: tab === 'transcripts' ? 'Filter by title, place or year' : 'Filter by title or book', onChange: apply, selects: [sortSel], countEl });
   function apply() {
-    let items = all.filter((i) => matchAll(`${i.title} ${i.source || ''} ${i.place || ''} ${ymd(i.rec) || ''} ${i.slug}`, fb.input.value));
-    const s = sortSel.el.value; const k = (i) => ymd(i.rec) || '';
-    if (s === 'az') items = items.slice().sort((a, b) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }));
-    else if (s === 'old') items = items.slice().sort((a, b) => (k(a) || '9999').localeCompare(k(b) || '9999') || a.title.localeCompare(b.title));
-    else if (s === 'new') items = items.slice().sort((a, b) => k(b).localeCompare(k(a)));
+    const items = filterHay(ordered(all, sortSel.el.value, READ_SORTS), fb.input.value);
     countEl.textContent = `${nf.format(items.length)} of ${nf.format(all.length)}`;
     list.replaceChildren(); pagedList(list, items, readRow, { page: 60, gridClass: 'grid rows' });
   }
@@ -545,7 +592,7 @@ function renderBlocks(blocks, transcript) {
   const out = []; let list = null;
   for (const b of blocks) {
     if (b.t !== 'li') list = null;
-    if (b.t === 'yt') { const v = IDX.video.get(b.id); out.push(h('div', { class: 'grid', style: 'margin:1em 0' }, videoCard(v || { id: b.id, t: 'Video', kind: 'unknown' }))); continue; }
+    if (b.t === 'yt') { const v = IDX.video.get(b.id); out.push(h('div', { class: 'grid', style: 'margin:1em 0' }, videoCard(v || { id: b.id, t: topicTitle(b.id) || 'Video', kind: 'unknown' }))); continue; }
     if (b.t === 'h') out.push(h('h3', { text: b.x }));
     else if (b.t === 'q') out.push(h('blockquote', { text: b.x }));
     else if (b.t === 'src') out.push(h('p', { class: 'src', text: b.x }));

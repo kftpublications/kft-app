@@ -1,24 +1,26 @@
 {
  "version": 1,
- "generatedAt": "2026-12-14T00:33:45Z",
+ "generatedAt": "2026-12-14T09:41:10Z",
  "topics": {
   "topics": 252,
   "featured": 10,
-  "items": 1452,
+  "items": 1447,
   "itemsByType": {
    "episode": 245,
-   "video": 553,
+   "video": 545,
    "read": 620,
-   "audio": 31,
+   "audio": 34,
    "link": 3
   },
-  "unresolvedLinks": 3
+  "unresolvedLinks": 3,
+  "droppedDeadVideos": 5,
+  "videosAddedFromTopics": 23
  },
  "watch": {
-  "extracts": 1858,
-  "shorts": 31,
-  "full": 576,
-  "documentaries": 19,
+  "extracts": 1846,
+  "shorts": 33,
+  "full": 584,
+  "documentaries": 27,
   "subtitled": 1975,
   "subtitledOtherLanguages": 827
  },
@@ -31,12 +33,12 @@
  },
  "read": {
   "articles": 33,
-  "transcripts": 3074,
+  "transcripts": 3059,
   "extracts": 538,
   "quotes": 92,
-  "total": 3737
+  "total": 3722
  },
- "videosTotal": 3401,
+ "videosTotal": 3424,
  "archive": {
   "total": 3326,
   "resolved": 3326,

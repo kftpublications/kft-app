@@ -25,6 +25,13 @@ function expectedRelated(t) {
   for (const o of topicsData) if (o !== t) { const c = o.items.filter((i) => mine.has(itemKey(i))).length; if (c) n.push([o.name, new Set(o.items.map(itemKey)).size && [...new Set(o.items.map(itemKey))].filter((k) => mine.has(k)).length]); }
   return n.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'en', { sensitivity: 'base' })).slice(0, 4).map((x) => x[0]);
 }
+const catalog = JSON.parse(await readFile(join(ROOT, 'app/data/catalog.json'), 'utf8'));
+const readIdx = JSON.parse(await readFile(join(ROOT, 'app/data/read-index.json'), 'utf8'));
+const vById = new Map(catalog.videos.map((v) => [v.id, v]));
+const embedUrl = (id, origin) => `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(origin)}`;
+const AUDIO_NOTICE = 'These recordings are on YouTube as audio with a still image. They play in the YouTube player and need a connection.';
+// visible links to other sites (none are allowed anywhere in the app)
+const externalLinks = (page) => page.evaluate(() => [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter((h) => !/^#/.test(h) && !/^(css|js|img|fonts|data)\//.test(h)));
 const WAV = await readFile(process.env.WAV || join(ROOT, 'tests/silence.wav')).catch(() => null);
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROME || undefined, args: ['--ignore-certificate-errors', '--autoplay-policy=no-user-gesture-required'] });
@@ -38,11 +45,9 @@ async function ctxFor(vp) {
     // stand-in for src/main/preload.cjs: records calls so the tests can check the desktop-only paths
     await ctx.addInitScript(() => {
       const calls = []; window.__kftCalls = calls;
+      // the same three functions src/main/preload.cjs exposes (no openExternal, no downloads)
       window.kft = {
-        openExternal: async (u) => { calls.push(['openExternal', u]); },
-        download: async (k, u) => { calls.push(['download', k, u]); return true; },
-        removeDownload: async (k) => { calls.push(['removeDownload', k]); return true; },
-        offlineUrl: async () => null,
+        config: async () => { calls.push(['config']); return { kiosk: true, idleMinutes: 20, refresh: false }; },
         version: async () => '1.0.0',
         onDataUpdated: () => {},
       };
@@ -147,6 +152,10 @@ for (const vp of VPS) {
     ok(`${tag} home starts with the section tiles`, r.first === 'tile-grid', r.first);
     ok(`${tag} home window title`, r.title === 'Home · Krishnamurti Foundation', r.title);
   }
+  {
+    const order = await page.evaluate(() => [...document.querySelector('main').children].filter((e) => !e.classList.contains('visually-hidden')).map((e) => e.classList.contains('tile-grid') ? 'tiles' : (e.querySelector('.section-head h2') || {}).textContent));
+    ok(`${tag} home order: section tiles, Latest videos, Latest podcast episodes, Key Topics`, JSON.stringify(order.slice(0, 4)) === JSON.stringify(['tiles', 'Latest videos', 'Latest podcast episodes', 'Key Topics']), JSON.stringify(order));
+  }
   ok(`${tag} home has no Continue section`, (await page.locator('main h2', { hasText: /^Continue$/ }).count()) === 0);
   ok(`${tag} home sections separated by 1px hairlines`, await page.evaluate(() => [...document.querySelectorAll('main .section')].every((e) => getComputedStyle(e).borderTopWidth === '1px' && getComputedStyle(e).borderTopStyle === 'solid')));
   ok(`${tag} home has no daily quote / Instagram`, !(await page.content()).match(/instagram|daily passage|quote of the day/i));
@@ -155,7 +164,7 @@ for (const vp of VPS) {
   ok(`${tag} assets load from relative paths`, await page.evaluate(() => [...document.querySelectorAll('link[rel=stylesheet], script[src], img[src]')].every((e) => !/^\//.test(e.getAttribute('href') || e.getAttribute('src'))) && document.fonts.check('16px "Source Serif 4 Variable"')));
 
   await go(page, '#/topics');
-  ok(`${tag} topics count`, await page.locator('.topic-index a').count() === cov.topics.topics, `${await page.locator('.topic-index a').count()} vs ${cov.topics.topics}`);
+  ok(`${tag} topics count`, await page.locator('.topic-index a:not([hidden])').count() === cov.topics.topics, `${await page.locator('.topic-index a:not([hidden])').count()} vs ${cov.topics.topics}`);
   await layoutCheck(page, `${tag} topics`); await borderCheck(page, `${tag} topics`); await contrastCheck(page, `${tag} topics`); await shot(page, `topics-${tag}`);
   // 1. Key Topic tiles: opening line of the first passage (real text, cut cleanly), quiet meta, white on black on hover/focus
   {
@@ -195,8 +204,11 @@ for (const vp of VPS) {
     ok(`${tag} rail letter jumps to its heading`, top >= 0 && top < 160, top);
     await page.locator('.az-rail input[type=search]').fill('love');
     await page.waitForTimeout(200);
-    const fl = await page.evaluate(() => ({ n: document.querySelectorAll('.topic-index a').length, off: document.querySelectorAll('.az a.off').length }));
+    const fl = await page.evaluate(() => ({ n: document.querySelectorAll('.topic-index a:not([hidden])').length, off: document.querySelectorAll('.az a.off').length }));
     ok(`${tag} rail filter narrows the index and dims empty letters`, fl.n >= 1 && fl.n < 10 && fl.off > 15, JSON.stringify(fl));
+    await page.locator('.az-rail input[type=search]').fill('');
+    await page.waitForTimeout(200);
+    ok(`${tag} rail filter cleared shows every topic again (nodes kept, only hidden)`, await page.evaluate(() => document.querySelectorAll('.topic-index a:not([hidden])').length) === cov.topics.topics);
   }
   await go(page, '#/topics/love');
   const love = topicsData.find((t) => t.id === 'love');
@@ -220,7 +232,7 @@ for (const vp of VPS) {
     ok(`${tag} topic: key video shows no poster photograph before play`, (await page.locator('.key-video img').count()) === 0);
     await page.locator('.key-video .video-wrap .start').click();
     const vsrc = await page.locator('.key-video .video-wrap iframe').getAttribute('src');
-    ok(`${tag} topic: key video embeds via youtube-nocookie`, vsrc === `https://www.youtube-nocookie.com/embed/${encodeURIComponent(yt.id)}?autoplay=1&rel=0&playsinline=1&modestbranding=1`, vsrc);
+    ok(`${tag} topic: key video embeds via youtube-nocookie (enablejsapi, no modestbranding)`, vsrc === embedUrl(yt.id, new URL(BASE).origin), vsrc);
   }
   // 5. remaining items grouped by type with counts
   {
@@ -327,14 +339,35 @@ for (const vp of VPS) {
   const vid = decodeURIComponent(page.url().split('#/video/')[1]);
   await page.locator('.video-wrap .start').click();
   const src = await page.locator('.video-wrap iframe').getAttribute('src');
-  ok(`${tag} YouTube embed URL`, src === `https://www.youtube-nocookie.com/embed/${encodeURIComponent(vid)}?autoplay=1&rel=0&playsinline=1&modestbranding=1`, src);
-  ok(`${tag} Open on YouTube link`, (await page.locator('a.btn', { hasText: 'Open on YouTube' }).getAttribute('href')) === `https://www.youtube.com/watch?v=${vid}`);
+  ok(`${tag} YouTube embed URL (youtube-nocookie, enablejsapi=1, no modestbranding)`, src === embedUrl(vid, new URL(BASE).origin), src);
+  ok(`${tag} YouTube iframe allow has no picture-in-picture`, (await page.locator('.video-wrap iframe').getAttribute('allow')) === 'autoplay; encrypted-media; fullscreen');
+  ok(`${tag} video page: no Open on YouTube / kfoundation.org buttons, no external links`, (await page.locator('a.btn', { hasText: /YouTube|kfoundation/ }).count()) === 0 && !(await externalLinks(page)).length, (await externalLinks(page)).join(' '));
+  // the player returns to the poster when YouTube reports the end of the video (state 0) through postMessage
+  {
+    await page.evaluate(() => { const f = document.querySelector('.video-wrap iframe'); window.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ event: 'onStateChange', info: 1 }), origin: 'https://www.youtube-nocookie.com', source: f.contentWindow })); });
+    ok(`${tag} video playing (state 1): player stays`, await page.locator('.video-wrap iframe').count() === 1);
+    await page.evaluate(() => { const f = document.querySelector('.video-wrap iframe'); window.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ event: 'onStateChange', info: 0 }), origin: 'https://www.youtube-nocookie.com', source: f.contentWindow })); });
+    ok(`${tag} video ended (state 0): back to the poster, no YouTube end screen`, (await page.locator('.video-wrap iframe').count()) === 0 && (await page.locator('.video-wrap .start').count()) === 1);
+    await page.evaluate(() => window.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ event: 'onStateChange', info: 0 }), origin: 'https://evil.example' })));
+    ok(`${tag} messages from other origins are ignored`, (await page.locator('.video-wrap .start').count()) === 1);
+    await page.locator('.video-wrap .start').click();
+  }
   await page.waitForTimeout(500);
   await layoutCheck(page, `${tag} video`); await borderCheck(page, `${tag} video`); if (full) await shot(page, `video-${tag}`);
 
   // listen
   await go(page, '#/listen');
   ok(`${tag} listen audio count`, num(await page.locator('.tabs a').nth(0).locator('.n').textContent()) === cov.listen.audioOnly);
+  ok(`${tag} listen: the "audio with a still image" notice is gone (no element, no gap)`, !(await page.content()).includes(AUDIO_NOTICE) && (await page.locator('main .notice').count()) === 0 && await page.evaluate(() => { const f = document.querySelector('main .filters'); const t = document.querySelector('main .tabs'); return !!f && !!t && t.nextElementSibling === f; }));
+  {
+    const sub = page.locator('main .filters select[aria-label="Subtitles"]');
+    const n0 = num((await page.locator('.result-n').textContent()).split(' of ')[0]);
+    await sub.selectOption('*'); await page.waitForTimeout(150);
+    const n1 = num((await page.locator('.result-n').textContent()).split(' of ')[0]);
+    const want = catalog.videos.filter((v) => !v.hidden && (v.fm === 'full-audio' || (v.k === 'audio' && v.kind !== 'extract')) && (v.cl || []).length).length;
+    ok(`${tag} listen audio talks: subtitle filter (${want} subtitled audio talks)`, n1 === want && n1 < n0 && want > 400, `${n1} of ${n0}`);
+    await sub.selectOption(''); await page.waitForTimeout(100);
+  }
   ok(`${tag} listen UoC count`, num(await page.locator('.tabs a').nth(1).locator('.n').textContent()) === cov.listen.uoc);
   ok(`${tag} listen Collection count`, num(await page.locator('.tabs a').nth(2).locator('.n').textContent()) === cov.listen.collection);
   await layoutCheck(page, `${tag} listen`); await borderCheck(page, `${tag} listen`); await shot(page, `listen-audio-${tag}`);
@@ -393,7 +426,7 @@ for (const vp of VPS) {
     const r = await page.evaluate(() => ({ cont: [...document.querySelectorAll('main h2')].filter((e) => /continue/i.test(e.textContent)).length, recent: localStorage.getItem('kft.recent.v1'), keys: Object.keys(localStorage).filter((k) => /recent|history/i.test(k)), heads: [...document.querySelectorAll('main .section h2')].map((e) => e.textContent) }));
     ok(`${tag} home: no Continue heading after visiting a topic, video, episode and text`, r.cont === 0, JSON.stringify(r.heads));
     ok(`${tag} no viewing history written (kft.recent.v1 absent)`, r.recent === null && !r.keys.length, JSON.stringify(r));
-    ok(`${tag} home sections: Key Topics, Latest videos, Latest podcast episodes, Articles`, JSON.stringify(r.heads) === JSON.stringify(['Key Topics', 'Latest videos', 'Latest podcast episodes', 'Articles']), JSON.stringify(r.heads));
+    ok(`${tag} home sections in order: Latest videos, Latest podcast episodes, Key Topics, Articles`, JSON.stringify(r.heads) === JSON.stringify(['Latest videos', 'Latest podcast episodes', 'Key Topics', 'Articles']), JSON.stringify(r.heads));
     if (full) { await page.emulateMedia({ colorScheme: 'light' }); await page.evaluate(() => { localStorage.removeItem('kft.theme'); document.documentElement.dataset.theme = 'light'; document.getElementById('q').value = ''; window.scrollTo(0, 0); }); await page.waitForTimeout(200); await shot(page, `home-no-continue-${tag}`); }
   }
 
@@ -425,6 +458,119 @@ for (const vp of VPS) {
     await go(page, '#/topics');
     ok(`${tag} web build works offline via its service worker`, (await page.locator('.topic-index a').count()) === cov.topics.topics);
     await ctx.setOffline(false);
+  }
+
+  // ---------- review brief: links, data fixes, sorting, kiosk session reset ----------
+  await ctx.unroute(/^https?:\/\/(?!127\.0\.0\.1)/).catch(() => {});
+  {
+    // no external links on any kind of page; nothing asks the bridge to open a browser
+    const bad = [];
+    for (const hsh of ['#/home', '#/topics/love', '#/topics/' + encodeURIComponent(topicsData.find((t) => t.items.some((i) => i.type === 'link')).id), '#/watch/full', '#/video/' + catalog.videos.find((v) => v.as && !v.hidden).id, '#/listen/uoc', '#/episode/' + pods.shows.uoc.episodes[0].key, '#/read/transcripts', '#/read/' + readIdx.items.find((i) => i.kind === 'article').id, '#/about']) {
+      await go(page, hsh); const ex = await externalLinks(page); if (ex.length) bad.push(hsh + ': ' + ex.slice(0, 2).join(' '));
+    }
+    ok(`${tag} zero external links across Home, Topic, Watch, Video, Listen, Episode, Read, About`, !bad.length, bad.join(' | '));
+    const srcs = await Promise.all(['src/main/main.cjs', 'src/main/preload.cjs', 'app/js/app.js'].map((f) => readFile(join(ROOT, f), 'utf8')));
+    ok(`${tag} no openExternal / shell / window.open in main, preload or renderer code`, srcs.every((x) => !/openExternal|shell\.|window\.open\(|data-external/.test(x.replace(/\/\/.*$/gm, ''))));
+    if (TARGET === 'electron') ok(`${tag} bridge exposes no openExternal and no downloads`, await page.evaluate(() => !('openExternal' in window.kft) && !('download' in window.kft) && !window.__kftCalls.some((c) => c[0] === 'openExternal')));
+    // Topic link items the app does not hold are plain rows (UoC 308–310 are not in the podcast feed yet)
+    await go(page, '#/topics/' + encodeURIComponent(topicsData.find((t) => t.items.some((i) => i.type === 'link')).id));
+    ok(`${tag} unresolved topic items are unlinked rows (no kfoundation.org link)`, (await page.locator('.group[data-group=links] .row.unlinked').count()) >= 1 && (await page.locator('.group[data-group=links] a').count()) === 0);
+  }
+  {
+    // no "Video" fallback titles: every topic video is in the catalogue; pages that had missing videos show their titles
+    const missing = topicsData.flatMap((t) => t.items.filter((i) => (i.type === 'video' || i.type === 'audio') && !vById.has(i.ref)));
+    ok(`${tag} every Topic video/audio item is in catalog.json`, !missing.length, missing.slice(0, 3).map((i) => i.ref).join(' '));
+    const hiddenLinked = topicsData.flatMap((t) => t.items.filter((i) => vById.get(i.ref)?.hidden));
+    ok(`${tag} no hidden (unplayable) archive video on any Topic page`, !hiddenLinked.length, hiddenLinked.map((i) => i.ref).join(' '));
+    for (const id of ['dependence', 'talent-and-skill']) {
+      const t = topicsData.find((x) => x.id === id || x.name.toLowerCase().startsWith(id.split('-')[0])); if (!t) continue;
+      await go(page, '#/topics/' + encodeURIComponent(t.id));
+      const titles = await page.locator('main .card .t, main .row .t').allTextContents();
+      ok(`${tag} topic ${t.name}: no "Video" placeholder titles`, titles.length > 0 && !titles.some((x) => x.trim() === 'Video'), titles.slice(0, 4).join(' | '));
+    }
+    await go(page, '#/video/rUad9nOBEVE');
+    ok(`${tag} video added from the Topics index has its title`, (await page.locator('h1.video-title').textContent()) === 'Awakening Intelligence Is Part of Education');
+  }
+  {
+    // Extracts hold no podcast uploads and no Real Revolution (4K); the 4K films are in Full-length and Documentaries
+    const rr4k = catalog.videos.filter((v) => v.q4k).map((v) => v.id);
+    const pod = catalog.videos.filter((v) => v.kind === 'podcast').map((v) => v.id);
+    ok(`${tag} data: 8 Real Revolution (4K) films and 6 podcast uploads classified`, rr4k.length === 8 && pod.length === 6 && catalog.videos.filter((v) => v.q4k).every((v) => v.kind === 'full' && v.fm === 'full-video' && v.parts === 8 && v.alt && v.tr), JSON.stringify({ rr4k: rr4k.length, pod: pod.length }));
+    await go(page, '#/watch/extracts');
+    for (const q of ['Real Revolution', 'Krishnamurti Podcast']) { await page.locator('#main .filters input[type=search]').fill(q); await page.waitForTimeout(350); ok(`${tag} watch/extracts: no "${q}" items`, num((await page.locator('.result-n').textContent()).split(' of ')[0]) === 0); }
+    await go(page, '#/watch/documentaries');
+    await page.locator('#main .filters input[type=search]').fill('Real Revolution'); await page.waitForTimeout(350);
+    ok(`${tag} watch/documentaries: the 8 Real Revolution (4K) films`, num((await page.locator('.result-n').textContent()).split(' of ')[0]) === 8);
+    await go(page, '#/video/' + rr4k[0]);
+    const facts = await page.locator('.facts').textContent();
+    ok(`${tag} 4K film page: series part, 4K, link to the original and the transcript`, /The Real Revolution, part \d of 8/.test(facts) && /4K/.test(facts) && (await page.locator('.label', { hasText: 'Original version' }).count()) === 1 && (await page.locator('a.btn.primary', { hasText: 'Read transcript' }).count()) === 1, facts.slice(0, 160));
+    const comp = catalog.videos.find((v) => v.cmp);
+    await go(page, '#/video/' + comp.id);
+    const cf = await page.locator('.facts').textContent();
+    ok(`${tag} 1997 compilation: "Released", not "Recorded", with its part number`, /Released/.test(cf) && !/Recorded/.test(cf) && /compilation of extracts/.test(cf), cf.slice(0, 160));
+    const mirror = catalog.videos.find((v) => v.kind === 'podcast' && v.ep);
+    await go(page, '#/video/' + mirror.id);
+    ok(`${tag} podcast upload links to its episode in Listen`, (await page.locator('a.btn', { hasText: 'Podcast episode in Listen' }).getAttribute('href')) === '#/episode/' + mirror.ep);
+  }
+  {
+    // clean places and caption languages
+    const badPl = catalog.videos.filter((v) => /\(Chennai\) \(Chennai\)|^Washington Dc$|^(Ojai|San Diego|Malibu)$/.test(v.pl || '')).length + readIdx.items.filter((i) => /\(Chennai\) \(Chennai\)|^Washington Dc$|^(Ojai|San Diego|Malibu)$/.test(i.place || '')).length;
+    const badCl = catalog.videos.filter((v) => (v.cl || []).some((c) => ['en-GB', 'zh-CN', 'nl-NL', 'iw'].includes(c)) || new Set(v.cl || []).size !== (v.cl || []).length).length;
+    ok(`${tag} places normalised (no duplicate spellings)`, badPl === 0, badPl);
+    ok(`${tag} caption languages normalised (en-GB→en, zh-CN→zh, nl-NL→nl, iw→he), no duplicates`, badCl === 0, badCl);
+    await go(page, '#/watch/subtitles');
+    const chips = await page.locator('.chips .chip').allTextContents();
+    const names = chips.map((c) => c.replace(/\s*\([\d,]+\)$/, ''));
+    ok(`${tag} subtitle chips: one per language`, new Set(names).size === names.length && !names.some((n) => /United Kingdom|China|Netherlands/.test(n)), names.slice(0, 8).join(', '));
+  }
+  {
+    // Watch default sort: recording date (newest first); "Recently uploaded" exists; Home strip has no Shorts and has full talks
+    await go(page, '#/watch/full');
+    ok(`${tag} watch sort options: recording date by default, Recently uploaded available`, await page.evaluate(() => { const s = document.querySelector('main select[aria-label="Sort"]'); return s.value === 'new' && [...s.options].some((o) => o.value === 'up' && o.textContent === 'Recently uploaded'); }));
+    const first = decodeURIComponent((await page.locator('[data-grid] .card').first().getAttribute('href')).split('/').pop());
+    const fulls = catalog.videos.filter((v) => !v.hidden && v.kind === 'full' && v.fm !== 'full-audio' && !(v.k === 'audio') && !v.rel && v.r);
+    const maxR = fulls.reduce((m, v) => (v.r > m ? v.r : m), '');
+    ok(`${tag} watch/full page 1 starts with the newest recording, clean archive titles`, vById.get(first)?.r === maxR && !(await page.locator('[data-grid] .card .t').allTextContents()).slice(0, 60).some((t) => /^J\. Krishnamurti - |\.\.\.$/.test(t)), `${first} ${vById.get(first)?.r} vs ${maxR}`);
+    await go(page, '#/home');
+    const badges = await page.evaluate(() => [...[...document.querySelectorAll('main .section')].find((s) => /Latest videos/.test(s.querySelector('h2').textContent)).querySelectorAll('.card .badge')].map((b) => b.textContent));
+    ok(`${tag} home latest videos: no Shorts, includes full-length talks or films`, badges.length === 8 && !badges.includes('Short') && badges.some((b) => /Full|Film/.test(b)), badges.join(', '));
+  }
+  {
+    // Read > Transcripts: newest recording first by default; undated after all dated ones (by title)
+    const tr = readIdx.items.filter((i) => i.kind === 'transcript');
+    const dated = tr.filter((i) => i.rk > 0).length;
+    ok(`${tag} transcripts dated from the source (rec / title date / archive): ${dated} dated, ${tr.length - dated} undated`, dated >= 3000 && tr.every((i) => !i.rec || /^\d{4}-\d{2}-\d{2}$/.test(i.rec)), `${dated} of ${tr.length}`);
+    await go(page, '#/read/transcripts');
+    ok(`${tag} transcripts default sort: newest recording first`, await page.evaluate(() => document.querySelector('main select[aria-label="Sort"]').value === 'new'));
+    const ids = await page.locator('main .row').evaluateAll((els) => els.slice(0, 60).map((a) => decodeURIComponent(a.getAttribute('href').split('/').pop())));
+    const rks = ids.map((id) => readIdx.items.find((i) => i.id === id).rk || 0);
+    const want = tr.slice().sort((a, b) => (b.rk || 0) - (a.rk || 0)).slice(0, 60).map((i) => i.rk || 0);
+    ok(`${tag} transcripts page 1 in descending recording date`, rks.every((k, i) => i === 0 || rks[i - 1] >= k) && rks[0] === want[0], rks.slice(0, 5).join(','));
+    await page.locator('main select[aria-label="Sort"]').selectOption('old'); await page.waitForTimeout(200);
+    const first = decodeURIComponent((await page.locator('main .row').first().getAttribute('href')).split('/').pop());
+    ok(`${tag} transcripts oldest-first starts with the oldest recording`, readIdx.items.find((i) => i.id === first).rk === Math.min(...tr.filter((i) => i.rk).map((i) => i.rk)));
+    const dups = Object.keys(readIdx.dupOf || {});
+    ok(`${tag} duplicate transcript pages removed (${dups.length})`, dups.every((p) => !readIdx.items.some((i) => i.id === p)) && dups.every((p) => readIdx.items.some((i) => i.id === readIdx.dupOf[p])));
+  }
+  {
+    // shared-computer reset: after 20 idle minutes with nothing playing the app returns to Home and clears the session
+    const p2 = await ctx.newPage();
+    await p2.clock.install();
+    await p2.goto(BASE + '#/read/transcripts'); await p2.waitForSelector('main h1');
+    await p2.locator('#q').fill('fear'); await p2.waitForTimeout(400);
+    await p2.evaluate(() => localStorage.setItem('kft.pos.test', '123'));
+    await p2.clock.runFor(10 * 60000);
+    ok(`${tag} idle 10 min: no reset yet`, (await p2.evaluate(() => location.hash)).startsWith('#/search'));
+    await p2.clock.runFor(11 * 60000);
+    const r = await p2.evaluate(() => ({ hash: location.hash, q: document.getElementById('q').value, pos: localStorage.getItem('kft.pos.test'), player: document.getElementById('player').hidden, h1: document.querySelector('main h1')?.textContent }));
+    ok(`${tag} idle 21 min: back to Home, search cleared, kft.pos.* cleared, player closed`, r.hash === '#/home' && r.q === '' && r.pos === null && r.player && r.h1 === 'Home', JSON.stringify(r));
+    // never while a video plays
+    await p2.goto(BASE + '#/video/' + catalog.videos.find((v) => !v.hidden && v.kind === 'full').id); await p2.waitForSelector('.video-wrap .start');
+    await p2.locator('.video-wrap .start').click();
+    await p2.evaluate(() => { const f = document.querySelector('.video-wrap iframe'); window.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ event: 'onStateChange', info: 1 }), origin: 'https://www.youtube-nocookie.com', source: f.contentWindow })); });
+    await p2.clock.runFor(30 * 60000);
+    ok(`${tag} no idle reset while a video plays`, (await p2.evaluate(() => location.hash)).startsWith('#/video/') && (await p2.locator('.video-wrap iframe').count()) === 1);
+    await p2.close();
   }
 
   ok(`${tag} no console errors`, !errs.length, errs.slice(0, 5).join(' | '));

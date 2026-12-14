@@ -2,7 +2,7 @@
 
 A desktop app for the Krishnamurti Centre's Mac computers. It is a separate codebase from the KFT phone app (it shares no files with it) and is meant to live on the `desktop-mac` branch of `kftpublications/kft-app`.
 
-Sections: **Home**, **Topics**, **Watch** (Extracts, Full-length videos, Documentaries, Subtitles), **Listen** (audio-only YouTube talks, Urgency of Change, The Krishnamurti Collection), **Read** (Articles, Transcripts, Book extracts, Quotes), plus a search across everything. Home starts with the section tiles (no visible heading or introduction; a visually hidden h1 "Home" keeps the page's heading and the title "Home · Krishnamurti Foundation"). Home has no daily quote, no Instagram and no "Continue" section: the app is for the Centre's shared Macs, so it keeps no viewing history (an old `kft.recent.v1` history left by earlier versions is cleared on startup).
+Sections: **Home**, **Topics**, **Watch** (Extracts, Full-length videos, Documentaries, Subtitles), **Listen** (audio-only YouTube talks, Urgency of Change, The Krishnamurti Collection), **Read** (Articles, Transcripts, Book extracts, Quotes), plus a search across everything. Home starts with the section tiles (no visible heading or introduction; a visually hidden h1 "Home" keeps the page's heading and the title "Home · Krishnamurti Foundation"), followed by Latest videos, Latest podcast episodes, Key Topics and Articles. Home has no daily quote, no Instagram and no "Continue" section: the app is for the Centre's shared Macs, so it keeps no viewing history (an old `kft.recent.v1` history left by earlier versions is cleared on startup).
 
 Everything comes from public sources; nothing is written by hand into the app:
 
@@ -14,10 +14,12 @@ Everything comes from public sources; nothing is written by hand into the app:
 | Read | kfoundation.org WordPress REST API (`pages`, `kft_transcript`), kfoundation.org/articles/ and /quotes/ |
 
 How the Watch sub-sections are decided:
-- **Extracts**: archive format label "Video extract" (plus YouTube Shorts and the earlier channel rules of the phone app's library).
-- **Full-length videos**: format label "Full video". Items labelled "Full audio" are audio-only and appear under Listen instead.
+- **Extracts**: archive format label "Video extract" (plus YouTube Shorts and the earlier channel rules of the phone app's library). Not here: the Urgency of Change podcast uploads (they link to their episode in Listen) and The Real Revolution (4K). Extracts the Topics index labels AUDIO, and "(Audio)" archive items, carry an "Audio extract" badge.
+- **Full-length videos**: format label "Full video", plus the eight 2025 uploads of *The Real Revolution (4K)* (the 1966 film series; linked to the original uploads and the `the-real-revolution-part-1`…`8` transcripts). Items labelled "Full audio" are audio-only and appear under Listen instead. Sorted by recording date (newest first) by default, with "Recently uploaded" as an option; the 1995/1997 compilations (genre Extracts) show "Released" instead of "Recorded" and have no recording date for sorting.
 - **Documentaries**: full videos in the kfoundation.org archive genre **Film** (`kft_media_genre` 32). The site has no "documentary" category, so this is the closest label it provides.
-- **Subtitles**: videos whose kfoundation.org media page lists caption languages (the page's `kftSubtitlesConfig` languages). Filter by language in the app.
+- **Subtitles**: videos whose kfoundation.org media page lists caption languages (the page's `kftSubtitlesConfig` languages). Filter by language in the app. Regional codes are merged (en-GB→en, zh-CN→zh, nl-NL→nl, iw→he; Serbian Cyrillic and Latin stay separate). Subtitled audio talks are filtered in Listen > Audio talks (Subtitles menu).
+
+Data clean-up done by the builder (`src/shared/build-lib.cjs`, lookups in `src/shared/curation.cjs`): archive titles preferred over truncated YouTube titles; place spellings unified; Topic videos missing from the library added with their Topics index titles when YouTube oEmbed confirms they play (checked 14 Dec 2026); hidden or non-embeddable videos left out of Topic pages; Topic items the app does not hold are plain rows, never links; transcript pages duplicating a `kft_transcript` entry removed; transcripts without an archive recording date get one only from the date or year printed in their kfoundation.org title, source line or slug (Read > Transcripts sorts newest recording first; undated ones would follow, by title).
 
 ## Which build for which computer
 
