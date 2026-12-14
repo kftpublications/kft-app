@@ -8,7 +8,7 @@
 // - Centre kiosk mode by default (see config.cjs); no external links, no browser windows, a fixed network allowlist.
 // - No analytics, no accounts, no remote code.
 'use strict';
-const { app, BrowserWindow, protocol, session, ipcMain, net, Menu, powerMonitor } = require('electron');
+const { app, BrowserWindow, protocol, session, ipcMain, net, Menu, powerMonitor, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
@@ -91,7 +91,15 @@ function registerProtocol() {
 let win = null;
 // Centre kiosk: visitors cannot quit, close, hide or minimise the app. Staff leave with the escape shortcut
 // (Cmd+Option+Shift+E on a Mac, Ctrl+Alt+Shift+E on Linux); a system shutdown/restart is always allowed.
-function staffQuit() { allowQuit = true; app.quit(); }
+// On macOS a window created with closable:false cancels app.quit() (NativeWindowMac::Close refuses it), so the
+// staff exit first makes the window closable and leaves kiosk, then quits; app.exit() is the fallback if anything still holds.
+function staffQuit() {
+  allowQuit = true;
+  try { if (win && !win.isDestroyed()) { win.setClosable(true); win.setKiosk(false); } } catch (e) {}
+  app.quit();
+  setTimeout(() => app.exit(0), 1500);
+}
+const STAFF_KEYS = IS_MAC ? ['Command+Alt+Shift+E', 'Command+Alt+Shift+Q'] : ['Control+Alt+Shift+E', 'Control+Alt+Shift+Q'];
 // Matched on the physical key (input.code): with Option held, macOS reports input.key as 'Œ'/'´', never 'e'/'q'.
 // E is the documented key. Q is kept only as a fallback: Cmd+Option+Shift+Q is macOS's own "Log Out" shortcut,
 // which the kiosk's presentation options swallow on most Macs before the app sees it.
@@ -269,6 +277,9 @@ app.whenReady().then(async () => {
   registerProtocol();
   secureSession();
   Menu.setApplicationMenu(appMenu());
+  // system-wide hot key as well as the menu and before-input-event: works whatever has focus (e.g. the YouTube frame)
+  for (const k of STAFF_KEYS) { try { globalShortcut.register(k, staffQuit); } catch (e) {} }
+  app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) {} });
   // a system shutdown/restart/log-out must not be blocked by the kiosk
   powerMonitor.on('shutdown', () => { allowQuit = true; });
   createWindow();
