@@ -887,8 +887,8 @@ const range = $('#pl-range');
 let seeking = false;
 range.addEventListener('input', () => { seeking = true; $('#pl-cur').textContent = fmtDur((range.value / 1000) * (audio.duration || 0)); });
 range.addEventListener('change', () => { if (audio.duration) audio.currentTime = (range.value / 1000) * audio.duration; seeking = false; });
-audio.addEventListener('play', () => { $('#pl-play').textContent = '❚❚'; $('#pl-play').setAttribute('aria-label', 'Pause'); });
-audio.addEventListener('pause', () => { $('#pl-play').textContent = '▶'; $('#pl-play').setAttribute('aria-label', 'Play'); });
+audio.addEventListener('play', () => { $('#pl-play').classList.add('is-playing'); $('#pl-play').setAttribute('aria-label', 'Pause'); });
+audio.addEventListener('pause', () => { $('#pl-play').classList.remove('is-playing'); $('#pl-play').setAttribute('aria-label', 'Play'); });
 audio.addEventListener('loadedmetadata', () => { $('#pl-dur').textContent = fmtDur(audio.duration); });
 let lastSave = 0;
 audio.addEventListener('timeupdate', () => {
