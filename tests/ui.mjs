@@ -71,7 +71,7 @@ async function layoutCheck(page, label) {
     const bad = [];
     for (const el of document.querySelectorAll('h1, h2, h3, .label, .btn, .tabs a, .nav a, .row .t, .tile .m, .page-head .count, .filters select')) {
       const cs = getComputedStyle(el);
-      if (cs.display === 'none' || !el.offsetParent) continue;
+      if (cs.display === 'none' || !el.offsetParent || el.closest('.visually-hidden')) continue;
       if (el.scrollWidth > el.clientWidth + 2 && cs.overflow !== 'visible' && !cs.webkitLineClamp) bad.push(el.className + ':' + el.textContent.slice(0, 40));
       const rect = el.getBoundingClientRect();
       if (rect.right > window.innerWidth + 1) bad.push('offscreen ' + el.tagName + ':' + el.textContent.slice(0, 40));
@@ -114,7 +114,7 @@ async function contrastCheck(page, label) {
     const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length && (c.length < 4 || c[3] > 0.5)) return c; } return [255, 255, 255]; };
     let worst = { ratio: 99, what: '' };
     for (const el of document.querySelectorAll('h1, h2, .lede, .tile h2, .tile .m, .featured-grid h3, .featured-grid .muted, .key-tile .tile-quote, .key-tile .tile-meta, .btn, .chip, .tabs a, .tabs .n, .nav a, .search input, .filters input, .filters select, .notice, .empty, .facts dd, .facts dt, .result-n, .row .t, .row .m, .card .t, .card .m, .side-foot p, .side-foot a, .theme-toggle, .pl-sub, .pl-title, .icon-btn, .topic-index a, .topic-index .n, .topic-index h3, .az a:not(.off), .passage-title, .kt-passage .prose p, .credit, .group-title, .group-title .n, .topic-pager .label, .topic-pager .pg-name, .related a, .related .muted, .label, .page-head .count')) {
-      if (!el.offsetParent || !el.textContent.trim() && !el.placeholder) continue;
+      if (!el.offsetParent || el.closest('.visually-hidden') || !el.textContent.trim() && !el.placeholder) continue;
       const fg = rgb(getComputedStyle(el).color), bg = bgOf(el);
       const L1 = lum(fg), L2 = lum(bg); const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
       if (ratio < worst.ratio) worst = { ratio: Math.round(ratio * 100) / 100, what: el.className || el.tagName };
@@ -136,6 +136,18 @@ for (const vp of VPS) {
 
   await go(page, '#/home');
   ok(`${tag} home loads`, await page.locator('.tile').count() === 4);
+  // no viewing history (shared Centre Macs): an old kft.recent.v1 left by earlier versions is cleared on startup
+  await page.evaluate(() => localStorage.setItem('kft.recent.v1', JSON.stringify([{ type: 'topic', ref: 'love' }])));
+  await page.reload(); await page.waitForSelector('main h1', { timeout: 20000 }); await page.waitForTimeout(400);
+  ok(`${tag} old viewing history (kft.recent.v1) cleared on startup`, await page.evaluate(() => localStorage.getItem('kft.recent.v1') === null));
+  {
+    const r = await page.evaluate(() => { const vis = (e) => { const b = e.getBoundingClientRect(); const cs = getComputedStyle(e); return b.width > 2 && b.height > 2 && cs.visibility !== 'hidden' && cs.display !== 'none' && !e.closest('.visually-hidden'); }; const txt = [...document.querySelectorAll('main *')].filter((e) => vis(e) && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())).map((e) => e.textContent.trim()); const h1s = [...document.querySelectorAll('main h1')]; const first = [...document.querySelector('main').children].find((e) => vis(e)); return { name: txt.some((t) => t === 'Krishnamurti Foundation'), lede: txt.some((t) => /Talks, dialogues, films, podcasts and writings of J\. Krishnamurti/.test(t)), pageHead: !!document.querySelector('main .page-head'), h1s: h1s.map((e) => [e.textContent, e.className]), first: first?.className, title: document.title }; });
+    ok(`${tag} home: no visible "Krishnamurti Foundation" heading or lede`, !r.name && !r.lede && !r.pageHead, JSON.stringify(r));
+    ok(`${tag} home: one visually hidden h1 "Home"`, r.h1s.length === 1 && r.h1s[0][0] === 'Home' && /visually-hidden/.test(r.h1s[0][1]), JSON.stringify(r.h1s));
+    ok(`${tag} home starts with the section tiles`, r.first === 'tile-grid', r.first);
+    ok(`${tag} home window title`, r.title === 'Home · Krishnamurti Foundation', r.title);
+  }
+  ok(`${tag} home has no Continue section`, (await page.locator('main h2', { hasText: /^Continue$/ }).count()) === 0);
   ok(`${tag} home sections separated by 1px hairlines`, await page.evaluate(() => [...document.querySelectorAll('main .section')].every((e) => getComputedStyle(e).borderTopWidth === '1px' && getComputedStyle(e).borderTopStyle === 'solid')));
   ok(`${tag} home has no daily quote / Instagram`, !(await page.content()).match(/instagram|daily passage|quote of the day/i));
   await layoutCheck(page, `${tag} home`); await borderCheck(page, `${tag} home`); await contrastCheck(page, `${tag} home`); await shot(page, `home-${tag}`);
@@ -374,6 +386,16 @@ for (const vp of VPS) {
   const total = num(await page.locator('.page-head .count').textContent());
   ok(`${tag} search finds results across sections`, groups >= 4 && total > 50, `${groups} groups, ${total} results`);
   await layoutCheck(page, `${tag} search`); await borderCheck(page, `${tag} search`); if (full) await shot(page, `search-${tag}`);
+
+  // no Continue section and no viewing history, after a topic, a video, an episode (played) and a text have been opened above
+  {
+    await go(page, '#/home');
+    const r = await page.evaluate(() => ({ cont: [...document.querySelectorAll('main h2')].filter((e) => /continue/i.test(e.textContent)).length, recent: localStorage.getItem('kft.recent.v1'), keys: Object.keys(localStorage).filter((k) => /recent|history/i.test(k)), heads: [...document.querySelectorAll('main .section h2')].map((e) => e.textContent) }));
+    ok(`${tag} home: no Continue heading after visiting a topic, video, episode and text`, r.cont === 0, JSON.stringify(r.heads));
+    ok(`${tag} no viewing history written (kft.recent.v1 absent)`, r.recent === null && !r.keys.length, JSON.stringify(r));
+    ok(`${tag} home sections: Key Topics, Latest videos, Latest podcast episodes, Articles`, JSON.stringify(r.heads) === JSON.stringify(['Key Topics', 'Latest videos', 'Latest podcast episodes', 'Articles']), JSON.stringify(r.heads));
+    if (full) { await page.emulateMedia({ colorScheme: 'light' }); await page.evaluate(() => { localStorage.removeItem('kft.theme'); document.documentElement.dataset.theme = 'light'; document.getElementById('q').value = ''; window.scrollTo(0, 0); }); await page.waitForTimeout(200); await shot(page, `home-no-continue-${tag}`); }
+  }
 
   // keyboard: "/" focuses search; Tab reaches nav with visible focus
   await go(page, '#/home');

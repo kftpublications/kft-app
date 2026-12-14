@@ -86,7 +86,8 @@ async function readBody(item) {
   return shard[item.id] || null;
 }
 
-const recent = { push(type, ref) { const k = 'kft.recent.v1'; let l = JSON.parse(localStorage.getItem(k) || '[]').filter((x) => !(x.type === type && x.ref === ref)); l.unshift({ type, ref }); localStorage.setItem(k, JSON.stringify(l.slice(0, 24))); }, list() { return JSON.parse(localStorage.getItem('kft.recent.v1') || '[]'); } };
+// No viewing history is kept (shared Centre Macs); clear the old one (kft.recent.v1) left by earlier versions.
+try { localStorage.removeItem('kft.recent.v1'); } catch {}
 
 // ---------- toast ----------
 let toastT;
@@ -170,16 +171,14 @@ view.home = () => {
   const latestVideos = [...IDX.watch.extracts, ...IDX.watch.full].filter((v) => v.d).sort(byNewest).slice(0, 8);
   const latestEps = [...D.podcasts.shows.uoc.episodes.slice(0, 3), ...D.podcasts.shows.collection.episodes.slice(0, 3)].sort((a, b) => String(ymd(b.date)).localeCompare(String(ymd(a.date))));
   const featured = D.topics.topics.filter((t) => t.featured);
-  const rec = recent.list().map(resolveRef).filter(Boolean).slice(0, 6);
   const tiles = h('div', { class: 'tile-grid' },
     tile('#/topics', 'Topics', `${nf.format(c.topics.topics)} topics · ${nf.format(c.topics.items)} items`),
     tile('#/watch', 'Watch', `${nf.format(c.watch.extracts)} extracts · ${nf.format(c.watch.full)} full-length · ${nf.format(c.watch.documentaries)} films`),
     tile('#/listen', 'Listen', `${nf.format(c.listen.audioOnly)} audio talks · ${nf.format(c.listen.podcastEpisodes)} podcast episodes`),
     tile('#/read', 'Read', `${nf.format(c.read.articles)} articles · ${nf.format(c.read.transcripts)} transcripts · ${nf.format(c.read.extracts)} book extracts`));
   return frag(
-    h('div', { class: 'page-head' }, h('div', null, h('h1', { text: 'Krishnamurti Foundation' }), h('p', { class: 'lede muted', text: 'Talks, dialogues, films, podcasts and writings of J. Krishnamurti from the Krishnamurti Foundation Trust.' })), null),
+    h('h1', { class: 'visually-hidden', text: 'Home' }), // no visible heading block: Home starts with the section tiles; the h1 keeps one heading and the title "Home · Krishnamurti Foundation"
     tiles,
-    rec.length ? h('section', { class: 'section' }, sectionHead('Continue', null), h('div', { class: 'grid rows' }, rec.map((r) => r.row()))) : null,
     h('section', { class: 'section' }, sectionHead('Key Topics', '#/topics', 'All topics'), h('div', { class: 'featured-grid' }, featured.map((t) => h('a', { href: `#/topics/${encodeURIComponent(t.id)}` }, h('h3', { text: t.name }), h('div', { class: 'm small muted', text: `${t.items.length} items` }))))),
     h('section', { class: 'section' }, sectionHead('Latest videos', '#/watch'), h('div', { class: 'grid', 'data-grid': '' }, latestVideos.map(videoCard))),
     h('section', { class: 'section' }, sectionHead('Latest podcast episodes', '#/listen'), h('div', { class: 'grid rows' }, latestEps.map(episodeRow))),
@@ -274,7 +273,6 @@ function keyPassage(s) {
 view.topic = (id) => {
   const t = IDX.topic.get(id);
   if (!t) return notFound();
-  recent.push('topic', id);
   const out = [head(t.name, `${t.items.length} items`), h('div', { class: 'actions' }, h('a', { class: 'btn', href: `https://kfoundation.org/topics/#${encodeURIComponent(t.id)}`, 'data-external': '', text: 'Open on kfoundation.org' }))];
   if (t.featured) {
     const isMedia = (s) => s.blocks.some((b) => b.t === 'yt');
@@ -361,7 +359,6 @@ function tabs(base, list, current, countOf) {
 view.video = (id) => {
   const v = IDX.video.get(id) || null;
   const title = v ? v.t : 'Video';
-  recent.push('video', id);
   const wrap = videoEmbed(id, title);
   const facts = h('dl', { class: 'facts' });
   const fact = (k, val) => { if (val) facts.append(h('dt', { text: k }), h('dd', null, val)); };
@@ -455,7 +452,6 @@ view.listen = (tab = 'audio', params) => {
 view.episode = (key) => {
   const e = IDX.episode.get(key);
   if (!e) return notFound();
-  recent.push('episode', key);
   const show = D.podcasts.shows[e.show];
   const desc = h('div', { class: 'desc' }, String(e.desc || '').split(/\n\s*\n/).filter(Boolean).map((p) => h('p', { text: p })));
   const ch = (e.chapters || []).length ? h('section', { class: 'section' }, h('div', { class: 'label', style: 'margin-bottom:6px', text: 'Chapters' }), h('ol', { class: 'chapters' }, e.chapters.map((c) => h('li', null, h('button', { disabled: c.s == null ? true : null, onclick: () => { playEpisode(e, c.s); } }, h('span', { class: 'ct', text: c.s != null ? fmtDur(c.s) : '' }), h('span', null, h('strong', { text: c.t }), c.src ? h('div', { class: 'small muted', text: c.src }) : null)))))) : null;
@@ -497,7 +493,6 @@ view.read = (tab = 'articles', params) => {
 view.reader = (id) => {
   const it = IDX.readItem.get(id);
   if (!it) return notFound();
-  recent.push('read', id);
   const body = h('div', { class: 'prose', style: `--reader-size:${localStorage.getItem('kft.readerSize') || 20}px` }, h('p', { class: 'muted', text: 'Loading…' }));
   readBody(it).then((blocks) => { body.replaceChildren(blocks ? renderBlocks(blocks, it.kind === 'transcript') : h('p', { text: 'This text could not be loaded.' })); }).catch(() => body.replaceChildren(h('p', { text: 'This text could not be loaded.' })));
   const size = (d) => { const n = Math.min(28, Math.max(15, (Number(localStorage.getItem('kft.readerSize')) || 20) + d)); localStorage.setItem('kft.readerSize', n); body.style.setProperty('--reader-size', n + 'px'); };
@@ -634,7 +629,6 @@ async function playEpisode(e, at) {
   if (at != null) audio.currentTime = at;
   player.hidden = false;
   document.documentElement.style.setProperty('--player-h', '84px');
-  recent.push('episode', e.key);
   audio.play().catch((err) => { if (!navigator.onLine) toast('You are offline. Podcast episodes need a connection.'); else toast('The audio could not start: ' + err.message); });
 }
 function pauseAudio() { if (!audio.paused) audio.pause(); }
