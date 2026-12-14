@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-13T18:42:43.707Z",
+  "generatedAt": "2026-12-14T20:14:38.743Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "2781495ae1",
@@ -13,9 +13,9 @@
       "n": 319
     },
     "videos/kft/index.json": {
-      "v": "4363475494",
-      "bytes": 242518,
-      "n": 1165
+      "v": "153820ce83",
+      "bytes": 242680,
+      "n": 1166
     },
     "videos/kft/playlists.json": {
       "v": "beacdc4dcd",
@@ -23,9 +23,9 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "323dfc5e17",
-      "bytes": 43837,
-      "n": 67
+      "v": "5004510746",
+      "bytes": 43975,
+      "n": 68
     },
     "videos/official/index.json": {
       "v": "600da21b83",
@@ -63,17 +63,17 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "53e4a75b28",
-      "bytes": 27181,
+      "v": "7b6f03d247",
+      "bytes": 27209,
       "n": 134
     },
     "search.json": {
-      "v": "75fcf7af09",
-      "bytes": 814446,
-      "n": 7409
+      "v": "d5e6efadd6",
+      "bytes": 814528,
+      "n": 7410
     },
     "coverage.json": {
-      "v": "dd895385e7",
+      "v": "3da9140e57",
       "bytes": 953,
       "n": 3326
     }
@@ -81,8 +81,8 @@
   "counts": {
     "uoc": 307,
     "collection": 319,
-    "kft": 1165,
-    "kftShorts": 31,
+    "kft": 1166,
+    "kftShorts": 32,
     "official": 2225,
     "other": 1,
     "archive": 3326,
@@ -376,6 +376,16 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "delNPpvP-Y4",
+        "title": "Are you living a double life?",
+        "date": "2026-12-14",
+        "thumbnail": "https://i.ytimg.com/vi/delNPpvP-Y4/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
+      {
         "id": "clDh11UyHgM",
         "title": "Gurus are encouraging degeneracy",
         "date": "2026-12-13",
@@ -463,16 +473,6 @@
         "kind": "short",
         "format": "extract",
         "short": true,
-        "channel": "kft"
-      },
-      {
-        "id": "18pdazsyJIo",
-        "title": "How is fear created?",
-        "date": "2026-12-04",
-        "thumbnail": "https://i.ytimg.com/vi/18pdazsyJIo/mqdefault.jpg",
-        "kind": "extract",
-        "format": "extract",
-        "short": false,
         "channel": "kft"
       }
     ],
