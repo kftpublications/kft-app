@@ -529,7 +529,7 @@ for (const vp of VPS) {
     await go(page, '#/watch/extracts');
     for (const q of ['Real Revolution', 'Krishnamurti Podcast']) { await page.locator('#main .filters input[type=search]').fill(q); await page.waitForTimeout(350); ok(`${tag} watch/extracts: no "${q}" items`, num((await page.locator('.result-n').textContent()).split(' of ')[0]) === 0); }
     await go(page, '#/watch/documentaries');
-    ok(`${tag} watch tab named Documentaries/Films`, (await page.getByText('Documentaries/Films', { exact: true }).count()) >= 1);
+    ok(`${tag} watch tab named Documentaries/Films`, /^Documentaries\/Films/.test((await page.locator('nav.tabs a[aria-current=page]').textContent()).trim()));
     await page.locator('#main .filters input[type=search]').fill('Real Revolution'); await page.waitForTimeout(350);
     ok(`${tag} watch/documentaries: the 8 Real Revolution (4K) films`, num((await page.locator('.result-n').textContent()).split(' of ')[0]) === 8);
     await go(page, '#/video/' + rr4k[0]);
