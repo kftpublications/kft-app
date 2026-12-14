@@ -2,7 +2,7 @@
 
 A desktop app for the Krishnamurti Centre's Mac computers. It is a separate codebase from the KFT phone app (it shares no files with it) and is meant to live on the `desktop-mac` branch of `kftpublications/kft-app`.
 
-Sections: **Home**, **Topics**, **Watch** (Extracts, Full-length videos, Documentaries, Subtitles), **Listen** (audio-only YouTube talks, Urgency of Change, The Krishnamurti Collection), **Read** (Articles, Transcripts, Book extracts, Quotes), **Saved**, plus a search across everything. Home has no daily quote and no Instagram.
+Sections: **Home**, **Topics**, **Watch** (Extracts, Full-length videos, Documentaries, Subtitles), **Listen** (audio-only YouTube talks, Urgency of Change, The Krishnamurti Collection), **Read** (Articles, Transcripts, Book extracts, Quotes), plus a search across everything. Home has no daily quote and no Instagram.
 
 Everything comes from public sources; nothing is written by hand into the app:
 
@@ -69,7 +69,7 @@ npm run package             # build dist/*-mac-arm64.zip and dist/*-mac-x64.zip 
 `npm run web` writes `web/`, a plain static website with the same UI and the bundled data snapshot (about 44 MB, no Electron). Copy the folder to any static host or open it through a local server (`npm run serve:web`, or `node scripts/serve.mjs 5182 web --base /some/path/` to try it under a sub-path). It is not published anywhere by this repo.
 
 - All paths are relative, so it works from a sub-path such as `https://host/some/path/`. Use https (or localhost): YouTube embeds use `https://www.youtube-nocookie.com/embed/` and need the page's own https origin as Referer.
-- Differences from the desktop app: no startup refresh (it shows the snapshot it was built with); saving a podcast episode keeps it in Saved but does not download it (it streams when online); links to other sites open in a new tab; saved items stay in that browser.
+- Differences from the desktop app: no startup refresh (it shows the snapshot it was built with); links to other sites open in a new tab.
 - A small service worker (`sw.js`, network first) keeps the pages and data already opened available offline. It only runs on https or localhost.
 - `index.html` carries `noindex, nofollow` so a test copy is not picked up by search engines.
 
@@ -104,4 +104,4 @@ kfoundation.org uses licensed fonts (Tiempos, Neue Haas Unica, Helvetica Neue Co
 - YouTube: the player is embedded from `youtube-nocookie.com`. Embeds need an https Referer (otherwise YouTube shows error 153), so the app sends `https://org.kfoundation.desktop/`, its bundle ID. "Open on YouTube" is always offered as a fallback.
 - `src/main/preload.cjs`: a fixed bridge (open link, download/remove episode, data-updated events). No Node access in the page.
 - `src/shared/build-lib.mjs`: the data builder used by both the build script and the app's refresh. Only allow-listed hosts are fetched (kfoundation.org, krishnamurticentre.org.uk, kftpublications.github.io, Podbean feeds). All site text is reduced to plain text and inserted with `textContent`.
-- No analytics, accounts or ads. Saved items, reading size and listening position stay in the app's local storage on that Mac.
+- No analytics, accounts or ads. Reading size and listening position stay in the app's local storage on that Mac.

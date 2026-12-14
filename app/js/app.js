@@ -86,34 +86,6 @@ async function readBody(item) {
   return shard[item.id] || null;
 }
 
-// ---------- saved items (local only) ----------
-const SAVED_KEY = 'kft.saved.v1';
-const saved = { list: JSON.parse(localStorage.getItem(SAVED_KEY) || '[]') };
-const savedKey = (type, ref) => type + ':' + ref;
-const isSaved = (type, ref) => saved.list.some((s) => savedKey(s.type, s.ref) === savedKey(type, ref));
-function persistSaved() { localStorage.setItem(SAVED_KEY, JSON.stringify(saved.list)); }
-async function toggleSave(type, ref, title) {
-  const k = savedKey(type, ref);
-  const i = saved.list.findIndex((s) => savedKey(s.type, s.ref) === k);
-  if (i >= 0) {
-    saved.list.splice(i, 1); persistSaved();
-    if (type === 'episode' && bridge?.removeDownload) await bridge.removeDownload(ref).catch(() => {});
-    toast('Removed from Saved'); return false;
-  }
-  saved.list.unshift({ type, ref, title, at: Date.now() }); persistSaved();
-  if (type === 'episode' && bridge?.download) {
-    const e = IDX.episode.get(ref);
-    toast('Saved. Downloading the episode for offline listening…');
-    bridge.download(ref, e.audio).then((ok) => toast(ok ? 'Episode downloaded: available offline' : 'Saved, but the download failed. It will stream when online.')).catch(() => toast('Saved, but the download failed.'));
-  } else if (type === 'episode') toast('Saved. In the web version episodes stream when online; the desktop app downloads them for offline listening.');
-  else toast(type === 'video' ? 'Saved. Videos play from YouTube, so they need a connection.' : bridge ? 'Saved. Available offline.' : 'Saved in this browser.');
-  return true;
-}
-function saveButton(type, ref, title) {
-  const b = h('button', { class: 'btn', 'aria-pressed': isSaved(type, ref) ? 'true' : 'false' }, isSaved(type, ref) ? 'Saved' : 'Save');
-  b.addEventListener('click', async () => { const on = await toggleSave(type, ref, title); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.textContent = on ? 'Saved' : 'Save'; });
-  return b;
-}
 const recent = { push(type, ref) { const k = 'kft.recent.v1'; let l = JSON.parse(localStorage.getItem(k) || '[]').filter((x) => !(x.type === type && x.ref === ref)); l.unshift({ type, ref }); localStorage.setItem(k, JSON.stringify(l.slice(0, 24))); }, list() { return JSON.parse(localStorage.getItem('kft.recent.v1') || '[]'); } };
 
 // ---------- toast ----------
@@ -256,7 +228,7 @@ view.topic = (id) => {
   const t = IDX.topic.get(id);
   if (!t) return notFound();
   recent.push('topic', id);
-  const out = [head(t.name, `${t.items.length} items`), h('div', { class: 'actions' }, saveButton('topic', t.id, t.name), h('a', { class: 'btn', href: `https://kfoundation.org/topics/#${encodeURIComponent(t.id)}`, 'data-external': '', text: 'Open on kfoundation.org' }))];
+  const out = [head(t.name, `${t.items.length} items`), h('div', { class: 'actions' }, h('a', { class: 'btn', href: `https://kfoundation.org/topics/#${encodeURIComponent(t.id)}`, 'data-external': '', text: 'Open on kfoundation.org' }))];
   if (t.featured) {
     const g = h('section', { class: 'group' }, h('span', { class: 'label', text: 'Key Topic' }));
     for (const s of t.featured) {
@@ -345,7 +317,7 @@ view.video = (id) => {
     fact('Channel', { kft: 'Krishnamurti Foundation Trust', official: 'J. Krishnamurti – Official Channel' }[v.ch] || '');
     fact('Subtitles', (v.cl || []).map(langName).join(', '));
   }
-  const acts = h('div', { class: 'actions' }, saveButton('video', id, title), h('a', { class: 'btn', href: ytWatch(id), 'data-external': '', text: 'Open on YouTube' }));
+  const acts = h('div', { class: 'actions' }, h('a', { class: 'btn', href: ytWatch(id), 'data-external': '', text: 'Open on YouTube' }));
   if (v?.as) acts.append(h('a', { class: 'btn', href: `https://kfoundation.org/media/${encodeURIComponent(v.as)}/`, 'data-external': '', text: 'kfoundation.org page' }));
   const tr = v?.tr && IDX.readBySlug.get(v.tr);
   if (tr) acts.append(h('a', { class: 'btn primary', href: `#/read/${encodeURIComponent(tr.id)}`, text: 'Read transcript' }));
@@ -391,7 +363,7 @@ view.listen = (tab = 'audio', params) => {
       list.replaceChildren(); pagedList(list, items, audioRow, { page: 50, gridClass: 'grid rows' });
     }
     apply();
-    out.push(h('p', { class: 'notice', text: 'These recordings are on YouTube as audio with a still image. They play in the YouTube player and need a connection. For offline listening, save podcast episodes.' }), fb.bar, list);
+    out.push(h('p', { class: 'notice', text: 'These recordings are on YouTube as audio with a still image. They play in the YouTube player and need a connection.' }), fb.bar, list);
   } else {
     const show = D.podcasts.shows[tab];
     const playLatest = h('button', { class: 'btn primary', text: 'Play latest episode', onclick: () => playEpisode(show.episodes[0]) });
@@ -426,7 +398,7 @@ view.episode = (key) => {
     h('div', { class: 'show-head' }, h('img', { src: showArt(e.show), alt: '' }), h('div', null,
       h('h1', { text: e.t }),
       h('p', { class: 'muted', text: [e.n ? 'Episode ' + e.n : '', fmtDate(e.date, 'full'), fmtMins(e.dur)].filter(Boolean).join(' · ') }),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', text: '▶ Play', onclick: () => playEpisode(e) }), saveButton('episode', key, e.t), h('a', { class: 'btn', href: e.link, 'data-external': '', text: 'Episode page' })))),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', text: '▶ Play', onclick: () => playEpisode(e) }), h('a', { class: 'btn', href: e.link, 'data-external': '', text: 'Episode page' })))),
     h('div', { class: 'detail' }, h('div', null, desc, ch), h('div', null, topics.length ? h('div', null, h('div', { class: 'label', style: 'margin-bottom:6px', text: 'Topics' }), topics.map((t) => h('div', null, h('a', { href: `#/topics/${encodeURIComponent(t.id)}`, text: t.name })))) : null)),
   );
 };
@@ -463,7 +435,7 @@ view.reader = (id) => {
   readBody(it).then((blocks) => { body.replaceChildren(blocks ? renderBlocks(blocks, it.kind === 'transcript') : h('p', { text: 'This text could not be loaded.' })); }).catch(() => body.replaceChildren(h('p', { text: 'This text could not be loaded.' })));
   const size = (d) => { const n = Math.min(28, Math.max(15, (Number(localStorage.getItem('kft.readerSize')) || 20) + d)); localStorage.setItem('kft.readerSize', n); body.style.setProperty('--reader-size', n + 'px'); };
   const meta = [it.source, it.place, fmtDate(it.rec, 'full'), it.words ? `${nf.format(it.words)} words` : ''].filter(Boolean).join(' · ');
-  const acts = h('div', { class: 'actions' }, saveButton('read', id, it.title), h('a', { class: 'btn', href: it.url, 'data-external': '', text: 'Open on kfoundation.org' }), h('span', { class: 'reader-tools' }, h('button', { class: 'icon-btn', 'aria-label': 'Smaller text', onclick: () => size(-1), text: 'A−' }), h('button', { class: 'icon-btn', 'aria-label': 'Larger text', onclick: () => size(1), text: 'A+' })));
+  const acts = h('div', { class: 'actions' }, h('a', { class: 'btn', href: it.url, 'data-external': '', text: 'Open on kfoundation.org' }), h('span', { class: 'reader-tools' }, h('button', { class: 'icon-btn', 'aria-label': 'Smaller text', onclick: () => size(-1), text: 'A−' }), h('button', { class: 'icon-btn', 'aria-label': 'Larger text', onclick: () => size(1), text: 'A+' })));
   const vids = (it.v || []).map((x) => IDX.video.get(x)).filter(Boolean);
   const fulls = vids.filter((v) => v.kind !== 'extract' && v.kind !== 'short');
   const extracts = vids.filter((v) => v.kind === 'extract' || v.kind === 'short');
@@ -495,18 +467,6 @@ function renderBlocks(blocks, transcript) {
   return frag(out);
 }
 
-// Saved
-view.saved = () => {
-  const items = saved.list.map((s) => ({ s, r: resolveRef(s) })).filter((x) => x.r);
-  const groups = [['read', 'Reading'], ['episode', 'Podcast episodes'], ['video', 'Videos and audio talks'], ['topic', 'Topics']];
-  const out = [head('Saved', `${nf.format(items.length)} items`, bridge ? 'Saved on this Mac only. Texts are always available offline; saved podcast episodes are downloaded for offline listening. Videos need a connection.' : 'Saved in this browser only. Saved podcast episodes stream when online (the desktop app downloads them for offline listening). Videos need a connection.')];
-  if (!items.length) out.push(h('div', { class: 'empty', text: 'Nothing saved yet. Use “Save” on any article, transcript, episode, video or topic.' }));
-  for (const [type, name] of groups) {
-    const g = items.filter((x) => x.s.type === type);
-    if (g.length) out.push(h('section', { class: 'group' }, h('span', { class: 'label', text: `${name} · ${g.length}` }), h('div', { class: 'grid rows' }, g.map((x) => x.r.row()))));
-  }
-  return frag(out);
-};
 
 // Search
 function buildSearch() {
@@ -545,7 +505,7 @@ view.about = () => {
     h('div', { class: 'desc' },
       h('p', { text: (bridge ? 'A desktop app' : 'The web test version of the desktop app') + ' for the Krishnamurti Centre. Everything in it comes from public sources: kfoundation.org (topics, articles, transcripts, book extracts, quotes and the media archive), the Krishnamurti Foundation Trust and J. Krishnamurti Official YouTube channels, and the Urgency of Change and Krishnamurti Collection podcasts.' }),
       h('p', { text: `This copy holds data built ${fmtDate(c.generatedAt, 'full')}.` + (bridge ? ' When the Mac is online, the app checks the live sources at startup and adds anything new.' : ' The web version shows this snapshot; it is updated when the site is rebuilt.') }),
-      h('p', { text: `There are no accounts, analytics or ads. Saved items and reading position stay ${WHERE}.` }),
+      h('p', { text: `There are no accounts, analytics or ads. Reading size and listening position stay ${WHERE}.` }),
       h('p', { text: 'Videos play in YouTube’s embedded player; YouTube’s Terms of Service apply (https://www.youtube.com/t/terms). Fonts: Source Serif 4, Inter and Archivo Narrow, under the SIL Open Font License.' })),
     h('dl', { class: 'facts' }, ...Object.entries({ Topics: `${c.topics.topics} topics, ${c.topics.items} items`, Watch: `${c.watch.extracts} extracts, ${c.watch.full} full-length, ${c.watch.documentaries} documentaries, ${c.watch.subtitled} with subtitles`, Listen: `${c.listen.audioOnly} audio talks, ${c.listen.uoc} + ${c.listen.collection} podcast episodes`, Read: `${c.read.articles} articles, ${c.read.transcripts} transcripts, ${c.read.extracts} book extracts, ${c.read.quotes} quote collections` }).flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])));
 };
@@ -571,7 +531,6 @@ function route() {
       case 'listen': node = view.listen(parts[1], params); break;
       case 'episode': node = view.episode(parts[1]); nav = 'listen'; break;
       case 'read': node = parts[1] && IDX.readItem.has(parts[1]) ? view.reader(parts[1]) : view.read(parts[1], params); break;
-      case 'saved': node = view.saved(); break;
       case 'search': node = view.search(params.get('q') || ''); nav = ''; break;
       case 'about': node = view.about(); nav = ''; break;
       default: node = notFound();
@@ -609,7 +568,7 @@ async function playEpisode(e, at) {
   player.hidden = false;
   document.documentElement.style.setProperty('--player-h', '84px');
   recent.push('episode', e.key);
-  audio.play().catch((err) => { if (!navigator.onLine) toast('You are offline. Save the episode while online to listen offline.'); else toast('The audio could not start: ' + err.message); });
+  audio.play().catch((err) => { if (!navigator.onLine) toast('You are offline. Podcast episodes need a connection.'); else toast('The audio could not start: ' + err.message); });
 }
 function pauseAudio() { if (!audio.paused) audio.pause(); }
 $('#pl-play').addEventListener('click', () => (audio.paused ? audio.play().catch(() => {}) : audio.pause()));

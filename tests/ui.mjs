@@ -179,12 +179,7 @@ for (const vp of VPS) {
   await go(page, '#/listen/collection'); if (full) await shot(page, `listen-collection-${tag}`);
   const ep = pods.shows.collection.episodes[0];
   await go(page, '#/episode/' + ep.key); await layoutCheck(page, `${tag} episode`); if (full) await shot(page, `episode-${tag}`);
-  // saving an episode: the desktop app downloads it through the bridge; the web build only keeps it in the list
-  await page.locator('button.btn', { hasText: 'Save' }).first().click();
-  await page.waitForTimeout(300);
-  if (TARGET === 'electron') ok(`${tag} saving an episode asks the app to download it`, await page.evaluate((k) => window.__kftCalls.some((c) => c[0] === 'download' && c[1] === k), ep.key));
-  else ok(`${tag} saving an episode works without the desktop bridge`, (await page.locator('#toast').textContent()).includes('stream when online') && (await page.evaluate(() => JSON.parse(localStorage.getItem('kft.saved.v1') || '[]').length)) === 1);
-  await page.locator('button.btn', { hasText: 'Saved' }).first().click();
+  ok(`${tag} no Save button or Saved nav`, (await page.locator('button.btn', { hasText: 'Save' }).count()) === 0 && (await page.locator('a[href="#/saved"]').count()) === 0);
   await page.evaluate(() => document.getElementById('pl-close').click());
 
   // read
@@ -232,13 +227,6 @@ for (const vp of VPS) {
     const o = await page.evaluate(() => { const cs = getComputedStyle(document.activeElement); return cs.outlineStyle + ' ' + cs.outlineWidth; });
     ok(`${tag} visible focus outline on ${sel}`, !o.startsWith('none') && parseFloat(o.split(' ')[1]) >= 2, o);
   }
-
-  // saved
-  await go(page, '#/read/articles'); await page.locator('.row').first().click(); await page.waitForSelector('.prose p:not(.muted)');
-  await page.locator('button.btn', { hasText: 'Save' }).first().click();
-  await go(page, '#/saved');
-  ok(`${tag} saved item listed`, (await page.locator('.row').count()) === 1);
-  if (full) await shot(page, `saved-${tag}`);
 
   // offline: reload with network blocked except localhost, data still loads (bundled)
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
