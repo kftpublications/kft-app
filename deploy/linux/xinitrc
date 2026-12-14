@@ -1,0 +1,8 @@
+#!/bin/sh
+# ~kiosk/.xinitrc: a bare X11 session (no desktop) that only runs the app; if the app exits it is started again.
+xset s off -dpms s noblank          # no screen blanking (the app keeps the screen awake while a video plays anyway)
+openbox &                            # minimal window manager (optional, gives correct full-screen handling)
+while true; do
+  /opt/krishnamurti-foundation/krishnamurti-foundation --kiosk
+  sleep 3
+done

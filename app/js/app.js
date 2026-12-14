@@ -611,13 +611,12 @@ function route() {
 const audio = $('#audio');
 const P = { ep: null };
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 0.75];
-async function playEpisode(e, at) {
+function playEpisode(e, at) {
   const player = $('#player');
   if (P.ep?.key !== e.key) {
     P.ep = e;
-    let src = e.audio;
-    if (bridge?.offlineUrl) { const off = await bridge.offlineUrl(e.key).catch(() => null); if (off) src = off; }
-    if (!src.startsWith('https://') && !src.startsWith('app://') && !src.startsWith('/offline/')) return toast('This episode has no playable audio.');
+    const src = String(e.audio || '');
+    if (!src.startsWith('https://')) { P.ep = null; return toast('This episode has no playable audio.'); }
     audio.src = src;
     $('#pl-title').textContent = e.t;
     $('#pl-sub').textContent = D.podcasts.shows[e.show].title;
@@ -699,6 +698,49 @@ $('#theme-toggle')?.addEventListener('click', () => { const next = themeNow() ==
 darkMQ?.addEventListener?.('change', syncThemeToggle);
 syncThemeToggle();
 
+// ---------- shared-computer session reset ----------
+// The Centre's Macs are shared: after a period with no input (default 20 minutes; config "idleMinutes"), and never while
+// audio or a video is playing, the app returns to Home and forgets this visitor's session: the open player, the search
+// text, listening positions (kft.pos.*) and remembered scroll positions.
+const IDLE = { minutes: 20, last: Date.now(), timer: null };
+const YT = { playing: false, known: false }; // state of the on-screen YouTube player, from its postMessage events
+function noteInput() { IDLE.last = Date.now(); }
+for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'focusin']) document.addEventListener(ev, noteInput, { capture: true, passive: true });
+function mediaBusy() {
+  if (!audio.paused && !audio.ended) return true;
+  if (!document.querySelector('.video-wrap iframe')) return false;
+  return YT.known ? YT.playing : 'unknown';
+}
+function closePlayer() {
+  audio.pause(); audio.removeAttribute('src'); try { audio.load(); } catch {}
+  P.ep = null; $('#player').hidden = true; document.documentElement.style.setProperty('--player-h', '0px');
+}
+function resetSession() {
+  closePlayer();
+  YT.playing = false; YT.known = false;
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('kft.pos.')) localStorage.removeItem(k); } catch {}
+  const q = $('#q'); q.value = ''; clearTimeout(searchT);
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  scrollMem.clear();
+  if (location.hash !== '#/home') { history.replaceState(null, '', '#/home'); }
+  lastRoute = '';
+  route(); // re-renders Home, which also removes any open video player
+  window.scrollTo(0, 0);
+  IDLE.last = Date.now();
+}
+function idleCheck() {
+  const idle = Date.now() - IDLE.last;
+  if (idle < IDLE.minutes * 60000) return;
+  const busy = mediaBusy();
+  // a video whose state we cannot read (no player messages) counts as playing for up to 3 hours
+  if (busy === true || (busy === 'unknown' && idle < 3 * 3600000)) return;
+  resetSession();
+}
+async function startIdle() {
+  try { const c = bridge?.config ? await bridge.config() : null; if (c && Number(c.idleMinutes) > 0) IDLE.minutes = Number(c.idleMinutes); } catch {}
+  IDLE.timer = setInterval(idleCheck, 15000);
+}
+
 // ---------- start ----------
 async function start() {
   try { await loadAll(); }
@@ -706,6 +748,7 @@ async function start() {
   updateStatus();
   window.addEventListener('hashchange', route);
   route();
+  startIdle();
   if (bridge?.onDataUpdated) bridge.onDataUpdated(async (info) => {
     if (info?.state !== 'updated') { updateStatus(info); return; }
     const before = D.coverage.generatedAt;

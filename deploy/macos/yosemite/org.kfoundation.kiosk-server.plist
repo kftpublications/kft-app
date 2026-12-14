@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Yosemite only: local web server for the kiosk web build, on 127.0.0.1:8080 (loopback only).
+     Install: sudo cp org.kfoundation.kiosk-server.plist /Library/LaunchAgents/ ; sudo chown root:wheel /Library/LaunchAgents/org.kfoundation.kiosk-server.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>org.kfoundation.kiosk-server</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python</string>
+    <string>/Library/Application Support/Krishnamurti Foundation/kft-kiosk-server.py</string>
+    <string>/Library/Application Support/Krishnamurti Foundation/web</string>
+    <string>8080</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>5</integer>
+</dict>
+</plist>

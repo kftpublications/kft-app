@@ -16,7 +16,8 @@
     "package": "node scripts/package.mjs --zip-dir cache",
     "web": "node scripts/build-web.mjs",
     "serve:web": "node scripts/serve.mjs 5181 web",
-    "package:download": "node scripts/package.mjs"
+    "package:download": "node scripts/package.mjs",
+    "serve:kiosk": "node scripts/serve.mjs 8080 web --kiosk"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Yosemite only: opens the kiosk browser full screen on the local web build at login and restarts it if it stops.
+     This version is for Chromium Legacy installed as /Applications/Chromium.app; see YOSEMITE.md for Firefox Dynasty.
+     Install: sudo cp org.kfoundation.kiosk-browser.plist /Library/LaunchAgents/ ; sudo chown root:wheel /Library/LaunchAgents/org.kfoundation.kiosk-browser.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>org.kfoundation.kiosk-browser</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Applications/Chromium.app/Contents/MacOS/Chromium</string>
+    <string>--kiosk</string>
+    <string>--app=http://127.0.0.1:8080/</string>
+    <string>--user-data-dir=/tmp/kft-kiosk-browser</string>
+    <string>--no-first-run</string>
+    <string>--disable-translate</string>
+    <string>--disable-features=Translate,MediaRouter</string>
+    <string>--disable-sync</string>
+    <string>--disable-pinch</string>
+    <string>--overscroll-history-navigation=0</string>
+    <string>--autoplay-policy=no-user-gesture-required</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>LimitLoadToSessionType</key>
+  <string>Aqua</string>
+</dict>
+</plist>

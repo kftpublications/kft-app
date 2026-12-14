@@ -3,15 +3,16 @@
 // - Data: bundled snapshot (app/data) with a refreshed overlay in userData/data written at startup when online.
 // - YouTube embeds get an https Referer that names this app (embeds without one fail with error 153).
 // - No analytics, no accounts, no remote code. Only allow-listed public hosts are fetched.
-import { app, BrowserWindow, protocol, session, shell, ipcMain, net, Menu } from 'electron';
+import { app, BrowserWindow, protocol, session, shell, ipcMain, net, Menu, powerMonitor } from 'electron';
 import { join, extname, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stat, mkdir, writeFile, rename, unlink, readFile, access, rm } from 'node:fs/promises';
+import { stat, mkdir, readFile, access, rm } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { gunzipSync } from 'node:zlib';
 import { buildData, assertAllowed } from '../shared/build-lib.mjs';
 import { writeData } from '../shared/write-data.mjs';
+import { loadConfig } from './config.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -21,7 +22,10 @@ const REFERER = `https://${APP_ID}/`;
 app.setName('Krishnamurti Foundation');
 const USER = app.getPath('userData');
 const OVERLAY = join(USER, 'data');
-const OFFLINE = join(USER, 'offline');
+const CONFIG = loadConfig({ userData: USER });
+const KIOSK = CONFIG.kiosk;
+const IS_MAC = process.platform === 'darwin';
+let allowQuit = !KIOSK; // set by the staff exit shortcut or a system shutdown
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } }]);
 
@@ -50,11 +54,6 @@ function registerProtocol() {
     if (p.includes('..')) return new Response('forbidden', { status: 403 });
     if (p === '/' || p === '') p = '/index.html';
     try {
-      if (p.startsWith('/offline/')) {
-        const key = p.slice(9).replace(/\.mp3$/, '');
-        if (!/^[\w-]+$/.test(key)) return new Response('bad', { status: 400 });
-        return await serveFile(join(OFFLINE, key + '.mp3'), req);
-      }
       if (p.startsWith('/data/')) {
         const o = join(OVERLAY, p.slice(6));
         if (await exists(o)) return await serveFile(o, req);
@@ -65,24 +64,53 @@ function registerProtocol() {
 }
 
 let win = null;
+// Centre kiosk: visitors cannot quit, close, hide or minimise the app. Staff leave with the escape shortcut
+// (Cmd+Option+Shift+Q on a Mac, Ctrl+Alt+Shift+Q on Linux); a system shutdown/restart is always allowed.
+function staffQuit() { allowQuit = true; app.quit(); }
+const isStaffQuit = (i) => i.type === 'keyDown' && i.shift && i.alt && (IS_MAC ? i.meta : i.control) && String(i.key).toLowerCase() === 'q';
+// shortcuts that would leave, hide, reload or inspect the app (blocked in kiosk mode)
+function isBlockedKey(i) {
+  if (i.type !== 'keyDown') return false;
+  const k = String(i.key).toLowerCase();
+  const mod = IS_MAC ? i.meta : i.control;
+  if (k === 'f11' || k === 'f12' || k === 'f5') return true;
+  if (mod && ['q', 'w', 'h', 'm', 'r', 'n', 't', 'o', 'p', 's', 'u', ','].includes(k)) return true;
+  if (mod && i.alt && ['i', 'j', 'c', 'f', 'h', 'm'].includes(k)) return true; // DevTools, hide others, fullscreen
+  if (mod && i.shift && ['i', 'j', 'c', 'r', 'delete', 'backspace'].includes(k)) return true;
+  if (IS_MAC && i.meta && i.control && k === 'f') return true; // leave full screen
+  if (!IS_MAC && i.alt && (k === 'f4' || k === 'home')) return true;
+  return false;
+}
 function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1024, minHeight: 680, title: 'Krishnamurti Foundation', backgroundColor: '#ffffff', show: false,
-    webPreferences: { preload: join(HERE, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, spellcheck: false },
+    kiosk: KIOSK, fullscreen: KIOSK || undefined, autoHideMenuBar: KIOSK, closable: !KIOSK, minimizable: !KIOSK,
+    webPreferences: { preload: join(HERE, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, spellcheck: false, devTools: !KIOSK },
   });
   // Show the window when the page is ready, and in any case after a few seconds or if the page fails to load,
   // so a slow or failed load can never leave the app running with no visible window.
-  const reveal = () => { if (win && !win.isDestroyed() && !win.isVisible()) win.show(); };
+  const reveal = () => { if (win && !win.isDestroyed() && !win.isVisible()) { win.show(); if (KIOSK) win.setKiosk(true); } };
   win.once('ready-to-show', reveal);
   win.webContents.once('did-fail-load', reveal);
-  win.webContents.once('render-process-gone', reveal);
+  win.webContents.on('render-process-gone', () => { reveal(); if (KIOSK && win && !win.isDestroyed()) setTimeout(() => win?.webContents.reload(), 1000); });
   setTimeout(reveal, 4000);
+  win.on('close', (e) => { if (!allowQuit) e.preventDefault(); });
   win.on('closed', () => { win = null; });
+  if (KIOSK) {
+    win.on('minimize', () => { win.restore(); win.focus(); });
+    win.on('leave-full-screen', () => { if (!allowQuit) win.setKiosk(true); });
+    win.webContents.on('context-menu', (e) => e.preventDefault());
+    win.webContents.on('devtools-opened', () => win.webContents.closeDevTools());
+  }
+  win.webContents.on('before-input-event', (e, input) => {
+    if (isStaffQuit(input)) { e.preventDefault(); staffQuit(); return; }
+    if (KIOSK && isBlockedKey(input)) e.preventDefault();
+  });
   win.loadURL('app://kft/index.html');
   // links never open inside the app window: https links go to the default browser
   win.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://kft/')) { e.preventDefault(); openExternal(url); } });
-  win.webContents.once('did-finish-load', () => { setTimeout(refreshData, 1500); });
+  win.webContents.once('did-finish-load', () => { if (CONFIG.refresh) setTimeout(refreshData, 1500); });
 }
 function openExternal(url) { try { const u = new URL(url); if (u.protocol === 'https:' || u.protocol === 'http:' || u.protocol === 'mailto:') shell.openExternal(u.href); } catch {} }
 
@@ -101,21 +129,8 @@ function secureSession() {
 
 // ---------- IPC ----------
 ipcMain.handle('kft:openExternal', (e, url) => { openExternal(String(url)); });
-ipcMain.handle('kft:offlineUrl', async (e, key) => (/^[\w-]+$/.test(key) && (await exists(join(OFFLINE, key + '.mp3'))) ? `app://kft/offline/${key}.mp3` : null));
-ipcMain.handle('kft:download', async (e, key, url) => {
-  if (!/^[\w-]+$/.test(String(key))) return false;
-  try { assertAllowed(url); } catch { return false; }
-  await mkdir(OFFLINE, { recursive: true });
-  const tmp = join(OFFLINE, key + '.part');
-  try {
-    const r = await net.fetch(url);
-    if (!r.ok) return false;
-    await writeFile(tmp, Buffer.from(await r.arrayBuffer()));
-    await rename(tmp, join(OFFLINE, key + '.mp3'));
-    return true;
-  } catch { try { await unlink(tmp); } catch {} return false; }
-});
-ipcMain.handle('kft:removeDownload', async (e, key) => { if (/^[\w-]+$/.test(String(key))) { try { await unlink(join(OFFLINE, key + '.mp3')); } catch {} } return true; });
+// No downloads: the Centre's shared Macs keep no podcast files (Saved and offline listening were removed).
+ipcMain.handle('kft:config', () => ({ kiosk: KIOSK, idleMinutes: CONFIG.idleMinutes, refresh: CONFIG.refresh }));
 ipcMain.handle('kft:version', () => app.getVersion());
 
 // ---------- live refresh at startup ----------
@@ -171,20 +186,31 @@ async function dropStaleOverlay() {
   } catch {}
 }
 
-if (!app.requestSingleInstanceLock()) app.quit();
+if (!app.requestSingleInstanceLock()) { allowQuit = true; app.quit(); }
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
 
 app.whenReady().then(async () => {
   await dropStaleOverlay();
   registerProtocol();
   secureSession();
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { role: 'appMenu' }, { role: 'editMenu' },
-    { label: 'View', submenu: [{ role: 'reload' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
-    { role: 'windowMenu' },
-  ]));
+  Menu.setApplicationMenu(appMenu());
+  // a system shutdown/restart/log-out must not be blocked by the kiosk
+  powerMonitor.on('shutdown', () => { allowQuit = true; });
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('before-quit', (e) => { if (!allowQuit) e.preventDefault(); });
+app.on('window-all-closed', () => { if (!IS_MAC || allowQuit) app.quit(); });
+app.on('web-contents-created', (e, wc) => { if (KIOSK) wc.on('context-menu', (ev) => ev.preventDefault()); });
+
+// Kiosk: only the staff exit and editing (copy/paste in the search field). No Quit, Close, Hide, Minimize, Reload or DevTools.
+function appMenu() {
+  const staff = { label: 'Staff exit', accelerator: IS_MAC ? 'Command+Alt+Shift+Q' : 'Control+Alt+Shift+Q', click: staffQuit };
+  if (KIOSK) return IS_MAC ? Menu.buildFromTemplate([{ label: app.name, submenu: [staff] }, { role: 'editMenu' }]) : null;
+  return Menu.buildFromTemplate([
+    ...(IS_MAC ? [{ role: 'appMenu' }] : [{ label: 'File', submenu: [{ role: 'quit' }] }]), { role: 'editMenu' },
+    { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
+    { role: 'windowMenu' },
+  ]);
+}
 app.on('web-contents-created', (e, wc) => { wc.on('will-attach-webview', (ev) => ev.preventDefault()); });

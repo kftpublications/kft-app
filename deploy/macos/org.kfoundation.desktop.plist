@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Krishnamurti Foundation desktop app: start at login and restart if it ever stops.
+  Install (as an administrator):  sudo sh install-launchagent.sh
+  Location: /Library/LaunchAgents/org.kfoundation.desktop.plist  (owner root:wheel, mode 644)
+  It runs in the logged-in user's session (the Centre's standard "kiosk" user with automatic login).
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>org.kfoundation.desktop</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Applications/Krishnamurti Foundation.app/Contents/MacOS/Krishnamurti Foundation</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>LimitLoadToSessionType</key>
+  <string>Aqua</string>
+  <key>ProcessType</key>
+  <string>Interactive</string>
+</dict>
+</plist>

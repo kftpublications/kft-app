@@ -1,0 +1,15 @@
+# systemd user service: runs the Krishnamurti Foundation app full screen in the kiosk user's X11 session
+# and restarts it if it stops. Install: see README.md (copied to ~kiosk/.config/systemd/user/).
+[Unit]
+Description=Krishnamurti Foundation kiosk app
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Environment=DISPLAY=:0
+ExecStart=/opt/krishnamurti-foundation/krishnamurti-foundation --kiosk
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

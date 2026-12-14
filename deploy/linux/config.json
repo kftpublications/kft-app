@@ -1,0 +1,5 @@
+{
+  "kiosk": true,
+  "refresh": false,
+  "idleMinutes": 20
+}
