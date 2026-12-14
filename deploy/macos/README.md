@@ -50,9 +50,9 @@ For development run the app with `--windowed` (normal window, menus, DevTools): 
 
 ### Staff: leaving the app
 
-Press **Cmd+Option+Shift+Q**. Because of `KeepAlive`, macOS opens the app again after about 10 seconds. To work on the Mac:
+Press **Cmd+Option+Shift+E**. Because of `KeepAlive`, macOS opens the app again after about 10 seconds. To work on the Mac:
 
-- use **Fast User Switching** (enable it in Users & Groups > Login Options; press Cmd+Option+Shift+Q, then pick the administrator from the menu-bar user menu within 10 seconds), or log in remotely (Screen Sharing / SSH) as the administrator, or
+- use **Fast User Switching** (enable it in Users & Groups > Login Options; press Cmd+Option+Shift+E, then pick the administrator from the menu-bar user menu within 10 seconds), or log in remotely (Screen Sharing / SSH) as the administrator, or
 - stop it for this session as the administrator: `sudo launchctl bootout gui/$(id -u Centre) /Library/LaunchAgents/org.kfoundation.desktop.plist` (it starts again at the next login), or
 - if you prefer that the staff exit stays closed until the next login, change `KeepAlive` in the plist to `<dict><key>SuccessfulExit</key><false/></dict>` (restart only after a crash).
 
@@ -78,4 +78,4 @@ Do this on the Yosemite Mac and the Sierra Mac first, then one High Sierra Mac. 
 5. A podcast episode plays (Listen > Urgency of Change > Play latest episode).
 6. Leave the app untouched for 20 minutes (or set `idleMinutes` to 1 for the test): it returns to Home, the search box is empty and the audio player is closed. While a video or episode is playing it must **not** reset.
 7. With the router allowlist active (section 5): videos, thumbnails and podcasts still work. If anything fails, note the host in the router log and add it to `network-allowlist.md` (and to `STREAMING_HOSTS` in `src/main/network.cjs`) only if it is a YouTube or Podbean streaming host.
-8. Cmd+Option+Shift+Q leaves the app; it reopens about 10 seconds later. Restart the Mac: the app opens by itself after automatic login.
+8. Cmd+Option+Shift+E leaves the app; it reopens about 10 seconds later. Restart the Mac: the app opens by itself after automatic login.

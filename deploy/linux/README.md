@@ -1,6 +1,6 @@
 # Linux PC as a kiosk (linux-x64, Electron 45)
 
-`Krishnamurti-Foundation-<version>-linux-x64.zip` is the same app on Electron 45.7.0 for a 64-bit Intel/AMD PC, for example if an old Mac is replaced by a small PC. It starts in kiosk mode (full screen, no window controls, no DevTools, no right-click menu, staff exit Ctrl+Alt+Shift+Q, idle reset after 20 minutes) and reads `/etc/krishnamurti-foundation/config.json` (same settings as on the Mac: `deploy/macos/README.md`).
+`Krishnamurti-Foundation-<version>-linux-x64.zip` is the same app on Electron 45.7.0 for a 64-bit Intel/AMD PC, for example if an old Mac is replaced by a small PC. It starts in kiosk mode (full screen, no window controls, no DevTools, no right-click menu, staff exit Ctrl+Alt+Shift+E, idle reset after 20 minutes) and reads `/etc/krishnamurti-foundation/config.json` (same settings as on the Mac: `deploy/macos/README.md`).
 
 Tested setup: Debian 12 / Ubuntu 22.04 or 24.04 minimal, X11 (not Wayland), one standard user `kiosk` with automatic login. Run the steps as root (`sudo -i`).
 
@@ -33,7 +33,7 @@ systemctl set-default multi-user.target
 
 `xinitrc` runs a bare X11 session with openbox and restarts the app if it ever exits. (If the PC uses a display manager such as LightDM instead, enable its autologin for `kiosk` and use `kft-kiosk.service` as a systemd user service: copy it to `/home/kiosk/.config/systemd/user/` and run `systemctl --user enable kft-kiosk` as `kiosk`.)
 
-Staff: Ctrl+Alt+Shift+Q leaves the app (it restarts after 3 seconds); switch to a text console with Ctrl+Alt+F2 and log in as an administrator for maintenance.
+Staff: Ctrl+Alt+Shift+E leaves the app (it restarts after 3 seconds); switch to a text console with Ctrl+Alt+F2 and log in as an administrator for maintenance.
 
 ## 3. Network: firewall (ufw) and DNS allowlist
 

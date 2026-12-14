@@ -90,9 +90,12 @@ function registerProtocol() {
 // ---------- window ----------
 let win = null;
 // Centre kiosk: visitors cannot quit, close, hide or minimise the app. Staff leave with the escape shortcut
-// (Cmd+Option+Shift+Q on a Mac, Ctrl+Alt+Shift+Q on Linux); a system shutdown/restart is always allowed.
+// (Cmd+Option+Shift+E on a Mac, Ctrl+Alt+Shift+E on Linux); a system shutdown/restart is always allowed.
 function staffQuit() { allowQuit = true; app.quit(); }
-const isStaffQuit = (i) => i.type === 'keyDown' && i.shift && i.alt && (IS_MAC ? i.meta : i.control) && String(i.key).toLowerCase() === 'q';
+// Matched on the physical key (input.code): with Option held, macOS reports input.key as 'Œ'/'´', never 'e'/'q'.
+// E is the documented key. Q is kept only as a fallback: Cmd+Option+Shift+Q is macOS's own "Log Out" shortcut,
+// which the kiosk's presentation options swallow on most Macs before the app sees it.
+const isStaffQuit = (i) => i.type === 'keyDown' && i.shift && i.alt && (IS_MAC ? i.meta : i.control) && (i.code === 'KeyE' || i.code === 'KeyQ');
 // shortcuts that would leave, hide, reload or inspect the app (blocked in kiosk mode)
 function isBlockedKey(i) {
   if (i.type !== 'keyDown') return false;
@@ -276,7 +279,7 @@ app.on('window-all-closed', () => { if (!IS_MAC || allowQuit) app.quit(); });
 
 // Kiosk: only the staff exit and editing (copy/paste in the search field). No Quit, Close, Hide, Minimize, Reload or DevTools.
 function appMenu() {
-  const staff = { label: 'Staff exit', accelerator: IS_MAC ? 'Command+Alt+Shift+Q' : 'Control+Alt+Shift+Q', click: staffQuit };
+  const staff = { label: 'Staff exit', accelerator: IS_MAC ? 'Command+Alt+Shift+E' : 'Control+Alt+Shift+E', click: staffQuit };
   if (KIOSK) return IS_MAC ? Menu.buildFromTemplate([{ label: app.name, submenu: [staff] }, { role: 'editMenu' }]) : null;
   return Menu.buildFromTemplate([
     ...(IS_MAC ? [{ role: 'appMenu' }] : [{ label: 'File', submenu: [{ role: 'quit' }] }]), { role: 'editMenu' },
