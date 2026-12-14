@@ -2,7 +2,7 @@
   "name": "kft-desktop",
   "productName": "Krishnamurti Foundation",
   "version": "1.0.0",
-  "description": "Krishnamurti Foundation desktop app for the Krishnamurti Centre's Mac computers",
+  "description": "Krishnamurti Foundation desktop app for the Krishnamurti Centre's computers (macOS 10.13+ Intel/Apple silicon, Linux x64)",
   "main": "src/main/main.js",
   "private": true,
   "license": "UNLICENSED",
@@ -13,16 +13,38 @@
     "fonts": "node scripts/copy-fonts.mjs",
     "serve": "node scripts/serve.mjs 5180",
     "test": "npm run web && sh tests/run.sh",
-    "package": "node scripts/package.mjs",
+    "package": "node scripts/package.mjs --zip-dir cache",
     "web": "node scripts/build-web.mjs",
-    "serve:web": "node scripts/serve.mjs 5181 web"
+    "serve:web": "node scripts/serve.mjs 5181 web",
+    "package:download": "node scripts/package.mjs"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/source-serif-4": "^5.3.2",
     "@fontsource/archivo-narrow": "^5.3.1",
-    "electron": "^45.7.0"
+    "electron": "26.6.10"
   },
-  "type": "module"
+  "type": "module",
+  "kft": {
+    "targets": [
+      {
+        "platform": "darwin",
+        "arch": "x64",
+        "electron": "26.6.10",
+        "minSystem": "10.13"
+      },
+      {
+        "platform": "darwin",
+        "arch": "arm64",
+        "electron": "26.6.10",
+        "minSystem": "10.13"
+      },
+      {
+        "platform": "linux",
+        "arch": "x64",
+        "electron": "45.7.0"
+      }
+    ]
+  }
 }

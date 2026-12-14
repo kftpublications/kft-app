@@ -38,8 +38,12 @@ function machoSig(buf) {
   return { kind: 'signature without code directory' };
 }
 
-for (const zip of (await readdir(DIST)).filter((f) => f.endsWith('.zip')).sort()) {
+const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'));
+const target = (platform, arch) => pkg.kft.targets.find((t) => t.platform === platform && t.arch === arch);
+const zips = (await readdir(DIST)).filter((f) => f.endsWith('.zip')).sort();
+for (const zip of zips.filter((f) => /-mac-/.test(f))) {
   const arch = /arm64/.test(zip) ? 'arm64' : 'x64';
+  const t = target('darwin', arch);
   console.log(`\n${zip}`);
   const list = execFileSync('zipinfo', [join(DIST, zip)], { maxBuffer: 1 << 26 }).toString().split('\n');
   const links = list.filter((l) => l.startsWith('l'));
@@ -51,12 +55,31 @@ for (const zip of (await readdir(DIST)).filter((f) => f.endsWith('.zip')).sort()
   const plist = await readFile(join(appDir, 'Info.plist'), 'utf8');
   const exeName = /<key>CFBundleExecutable<\/key>\s*<string>([^<]+)<\/string>/.exec(plist)?.[1];
   ok(exeName === 'Krishnamurti Foundation' && /CFBundleIdentifier<\/key>\s*<string>org\.kfoundation\.desktop</.test(plist), `Info.plist: executable "${exeName}", bundle id org.kfoundation.desktop, minimum macOS ${/LSMinimumSystemVersion<\/key>\s*<string>([^<]+)/.exec(plist)?.[1]}`);
+  ok(/LSMinimumSystemVersion<\/key>\s*<string>([^<]+)/.exec(plist)?.[1] === t.minSystem, `LSMinimumSystemVersion ${t.minSystem} (package.json kft.targets)`);
+  const fw = await readFile(join(appDir, 'Frameworks/Electron Framework.framework/Resources/Info.plist'), 'utf8');
+  const ev = /<key>CFBundleVersion<\/key>\s*<string>([^<]+)<\/string>/.exec(fw)?.[1];
+  ok(ev === t.electron, `Electron Framework version ${ev} (expected ${t.electron})`);
+  const fwMin = /LSMinimumSystemVersion<\/key>\s*<string>([^<]+)/.exec(fw)?.[1];
+  ok(!fwMin || Number(fwMin.split('.')[0]) * 100 + Number(fwMin.split('.')[1] || 0) <= Number(t.minSystem.split('.')[0]) * 100 + Number(t.minSystem.split('.')[1] || 0), `Electron Framework's own minimum macOS ${fwMin || '(none)'} is not above ${t.minSystem}`);
   for (const rel of ['MacOS/Krishnamurti Foundation', 'Frameworks/Krishnamurti Foundation Helper.app/Contents/MacOS/Krishnamurti Foundation Helper', 'Frameworks/Electron Framework.framework/Versions/A/Electron Framework', 'Frameworks/Electron Framework.framework/Versions/A/Libraries/libffmpeg.dylib']) {
     const s = machoSig(await readFile(join(appDir, rel)));
     if (arch === 'arm64') ok(s.kind.startsWith('ad-hoc') && s.bad === 0, `signature ${rel.split('/').pop()}: ${s.kind}, ${s.pages} pages, ${s.bad} bad, binds Info.plist/resources: ${s.specials ? 'yes' : 'no'}`);
     else console.log(`info signature ${rel.split('/').pop()}: ${s.kind}`);
   }
   ok(!list.some((l) => /_CodeSignature\/CodeResources/.test(l)), 'no bundle-level signature (CodeResources) in the zip: the .app as a whole is unsigned; macOS needs "codesign --force --deep --sign -" on the Mac (see README)');
+}
+// Linux zips: executable, chrome-sandbox, Electron version file
+for (const zip of zips.filter((f) => /-linux-/.test(f))) {
+  const arch = /arm64/.test(zip) ? 'arm64' : 'x64';
+  const t = target('linux', arch);
+  console.log(`\n${zip}`);
+  const list = execFileSync('zipinfo', [join(DIST, zip)], { maxBuffer: 1 << 26 }).toString().split('\n');
+  const dir = `Krishnamurti Foundation-linux-${arch}`;
+  ok(list.some((l) => l.startsWith('-rwx') && l.endsWith(`${dir}/krishnamurti-foundation`)), 'executable bit kept: krishnamurti-foundation');
+  ok(list.some((l) => l.endsWith(`${dir}/chrome-sandbox`)), 'chrome-sandbox present (needs root:root 4755 after unzip, see deploy/linux)');
+  ok(list.some((l) => l.endsWith(`${dir}/resources/app.asar`)), 'resources/app.asar present');
+  const v = (await readFile(join(DIST, dir, 'version'), 'utf8').catch(() => '')).trim();
+  ok(v === t.electron, `Electron version ${v} (expected ${t.electron})`);
 }
 console.log(fail ? `\n${fail} check(s) failed` : '\nall checks passed');
 process.exit(fail ? 1 : 0);

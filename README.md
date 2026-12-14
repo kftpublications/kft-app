@@ -19,27 +19,48 @@ How the Watch sub-sections are decided:
 - **Documentaries**: full videos in the kfoundation.org archive genre **Film** (`kft_media_genre` 32). The site has no "documentary" category, so this is the closest label it provides.
 - **Subtitles**: videos whose kfoundation.org media page lists caption languages (the page's `kftSubtitlesConfig` languages). Filter by language in the app.
 
+## Which build for which computer
+
+The Centre's video-room Macs are all Intel (x64): two on macOS 10.13 High Sierra, one on 10.12 Sierra (upgrade it to 10.13 first) and one on OS X 10.10 Yosemite. `package.json` (`kft.targets`) builds:
+
+| Zip | Electron | Runs on |
+|---|---|---|
+| `Krishnamurti-Foundation-<version>-mac-x64.zip` | 26.6.10 (Chromium 116, Node 18.16) | Intel Macs, macOS 10.13 High Sierra or later (`LSMinimumSystemVersion` 10.13). Electron 26 is the last release that supports 10.13; Electron 27 dropped 10.13/10.14. |
+| `Krishnamurti-Foundation-<version>-mac-arm64.zip` | 26.6.10 | Apple silicon Macs (macOS 11 or later); same code, not needed for the video room |
+| `Krishnamurti-Foundation-<version>-linux-x64.zip` | 45.7.0 | a Linux PC as a kiosk, see `deploy/linux/` |
+| — | — | OS X 10.10 Yosemite: no Electron build runs there. Use the local kiosk web server instead (`deploy/macos/YOSEMITE.md`). |
+
+Electron 26 is out of security support upstream. In this app that risk is limited: no remote code, a sandboxed renderer, no Node in the page, a fixed network allowlist (YouTube embed + Podbean audio), no external links. Keep the Macs on the Centre network only.
+
+**Before rolling out to the whole room: test YouTube playback live in Electron 26 on one High Sierra Mac** (play a Watch video, a Topic page video and a Listen audio talk; let one run to the end and check that it returns to the poster). The embedded player, its network hosts and its end-of-video messages can only be checked on the real machine; see "Test on a real High Sierra Mac" in `deploy/macos/README.md`.
+
 ## Install on a Mac (unsigned build)
 
-1. Download the zip for your Mac: `…-mac-arm64.zip` for Apple silicon (M1 and later), `…-mac-x64.zip` for Intel Macs. (Apple menu > About This Mac shows which: "Chip Apple M…" means arm64, "Processor Intel…" means x64.) The app needs macOS 12 Monterey or later.
+1. Download the zip: `…-mac-x64.zip` for Intel Macs (all video-room Macs), `…-mac-arm64.zip` for Apple silicon. (Apple menu > About This Mac: "Processor Intel…" means x64, "Chip Apple M…" means arm64.) The x64 app needs macOS 10.13 High Sierra or later.
 2. Double-click the zip. Drag **Krishnamurti Foundation.app** into **Applications**.
-3. Open **Terminal** (Applications > Utilities > Terminal) and run these three commands, one at a time. They remove the "downloaded from the internet" flag and give the app a local ad-hoc signature, which Apple silicon Macs need before they will start an app that was packaged on another computer:
+3. Remove the "downloaded from the internet" flag. Open **Terminal** (Applications > Utilities > Terminal) and run:
 
    ```sh
-   xattr -cr "/Applications/Krishnamurti Foundation.app"
-   codesign --force --deep --sign - "/Applications/Krishnamurti Foundation.app"
-   open "/Applications/Krishnamurti Foundation.app"
+   xattr -dr com.apple.quarantine "/Applications/Krishnamurti Foundation.app"
    ```
 
-   `codesign` comes with macOS. If Terminal says `xcrun: error: invalid active developer path` or offers to install the command line developer tools, click **Install** (free, from Apple), then run the `codesign` line again. To check the result: `codesign --verify --deep --strict --verbose=2 "/Applications/Krishnamurti Foundation.app"` should end with "valid on disk" and "satisfies its Designated Requirement".
-4. If macOS still says it cannot check the app for malicious software: go to **System Settings > Privacy & Security**, scroll down to the message about "Krishnamurti Foundation", click **Open Anyway**, and confirm with your password. (On macOS 15 Sequoia the old Control-click > Open shortcut no longer bypasses this; use System Settings.)
+   On Apple silicon Macs also give the app a local ad-hoc signature (Intel Macs do not need this):
 
-Steps 3 and 4 are needed only once per Mac, and again after installing a new version.
+   ```sh
+   codesign --force --deep --sign - "/Applications/Krishnamurti Foundation.app"
+   ```
 
-If it still does not open, run it from Terminal to see the error, and send the text it prints:
-`"/Applications/Krishnamurti Foundation.app/Contents/MacOS/Krishnamurti Foundation"`
+   `codesign` comes with macOS. If Terminal offers to install the command line developer tools, click **Install** (free, from Apple), then run the line again.
+4. Open the app once by hand:
+   - **macOS 10.13 High Sierra to 14 Sonoma**: Control-click (or right-click) the app in Applications > **Open** > **Open**. This is needed only if step 3 was skipped.
+   - **macOS 15 Sequoia and later**: Control-click > Open no longer bypasses Gatekeeper. Open the app, dismiss the warning, then go to **System Settings > Privacy & Security**, scroll to the message about "Krishnamurti Foundation", click **Open Anyway** and confirm with an administrator password. (Or use the `xattr -dr com.apple.quarantine` line from step 3, which avoids the warning.)
 
-The app works offline from first launch (all texts, the topic index, video and podcast lists are bundled). When the Mac is online it checks the live sources at startup and adds anything new. Videos play from YouTube and podcast audio streams from Podbean, so both need a connection; saving a podcast episode downloads it for offline listening.
+Steps 3 and 4 are needed once per Mac, and again after installing a new version. For the Centre's video room, follow `deploy/macos/README.md` afterwards (kiosk user, start on power-on, network allowlist).
+
+If it does not open, run it from Terminal to see the error, and send the text it prints:
+`"/Applications/Krishnamurti Foundation.app/Contents/MacOS/Krishnamurti Foundation" --windowed`
+
+The app works offline from first launch (all texts, the topic index, video and podcast lists are bundled). Videos play from YouTube and podcast audio streams from Podbean, so both need a connection.
 
 ### Why the extra steps (packaging notes)
 
@@ -51,7 +72,7 @@ Signing and notarising (so the app opens without the steps above) needs an **App
 
 ## Develop
 
-Requirements: Node 20+ (tested with Node 22).
+Requirements: Node 20+ to build (tested with Node 22). The app itself runs on Electron 26.6.10 on the Macs, so `src/` (main process, shared with the Linux Electron 45 build) must stay within Node 18.16 and Electron 26 APIs, and `app/` within what Chromium 116 supports.
 
 ```sh
 npm install                 # dev dependencies only: electron, @electron/packager, three @fontsource font packages
@@ -61,7 +82,7 @@ npm run serve               # serve app/ at http://127.0.0.1:5180/ to work on th
 npm run web                 # build web/: the UI as a static website for testing (see below)
 npm run serve:web           # serve web/ at http://127.0.0.1:5181/
 npx electron .              # run the desktop app (on a Mac)
-npm run package             # build dist/*-mac-arm64.zip and dist/*-mac-x64.zip (works on macOS and Linux), then check them
+npm run package             # build dist/*-mac-x64.zip, *-mac-arm64.zip (Electron 26.6.10) and *-linux-x64.zip (Electron 45.7.0) from the Electron zips in cache/electron26 and cache/electron45 (checked against SHASUMS256.txt), then check them; npm run package:download lets @electron/packager download them
 ```
 
 ### Web version for testing
