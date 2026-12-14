@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs the UI tests in this sandbox (Playwright from ../kft-app-tests, headless shell with local libs).
-# Usage: tests/run.sh [electron|web|all] [1280x800|1440x900|1920x1080]
+# Usage: tests/run.sh [electron|web|bench|all] [1280x800|1440x900|1920x1080]
 # electron: app/ served at http://127.0.0.1:5180/ with a stub preload bridge
 # web:      web/ (built first with npm run web) served under a sub-path at http://127.0.0.1:5182/kft/web-test/
 T=/workspace/projects/5f3e7f7a-7ca5-4fad-b59d-5006382e298c/work/kft-app-tests
@@ -17,5 +17,7 @@ RC=0
 # engine guard (Electron 11 = Chromium 87 / Node 12): syntax and APIs
 node "$D/tests/compat.mjs" >/dev/null || { echo "FAIL tests/compat.mjs (run: node tests/compat.mjs)"; RC=1; }
 if [ "$WHICH" = electron ] || [ "$WHICH" = all ]; then TARGET=electron VP=$2 node "$D/tests/ui.mjs" || RC=1; fi
+# perf targets (boot payload, covers, data operations, transcript open, bounded cache): app/ build, once
+if [ "$WHICH" = bench ] || { [ "$WHICH" = all ] && [ -z "$2" ]; }; then CHECK=1 BASE=http://127.0.0.1:5180/ node "$D/tests/bench.mjs" after || RC=1; fi
 if [ "$WHICH" = web ] || [ "$WHICH" = all ]; then TARGET=web VP=$2 node "$D/tests/ui.mjs" || RC=1; fi
 exit $RC

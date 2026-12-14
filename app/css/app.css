@@ -296,3 +296,12 @@ mark { background: var(--mark); color: inherit; }
   .detail { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+
+/* performance: off-screen cards and rows are not laid out or painted until scrolled near (Chromium 85+) */
+.card, .grid.rows > .row { content-visibility: auto; }
+.card { contain-intrinsic-size: 280px 250px; }
+.grid.rows > .row { contain-intrinsic-size: 800px 100px; }
+/* full-text search */
+.row .snip { color: var(--muted); margin-top: 4px; font-size: 15px; line-height: 1.45; }
+mark { background: var(--mark); color: inherit; padding: 0 1px; }
+.prose .hit { background: var(--tint); box-shadow: -12px 0 0 var(--tint), 12px 0 0 var(--tint); }

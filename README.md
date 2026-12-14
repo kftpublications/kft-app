@@ -102,10 +102,14 @@ npm run package             # stage (esbuild: chrome87 / node12), then build dis
 
 `node scripts/build-data.mjs` fetches every source (about 300 MB of WordPress responses for ~3,000 transcripts and ~1,100 pages, a minute or two) and writes:
 
-- `app/data/catalog.json` — all videos (Watch + audio talks) with format, genre, place, dates, caption languages, transcript link
-- `app/data/podcasts.json` — both podcasts, all episodes, chapters and series
+- `app/data/home-boot.json` — what Home draws first (coverage, Key Topics, latest videos/episodes, articles), ~5 KB
+- `app/data/catalog.json` — all videos (Watch + audio talks) with format, genre, place (dictionary-encoded), dates, caption languages, transcript id
+- `app/data/podcasts.json` — both podcasts, all episodes, chapters and series (descriptions in `app/data/ep/<show>-NNN.json`, loaded on the episode page)
 - `app/data/topics.json` — topics with their resolved items
-- `app/data/read-index.json` + `app/data/read/*.json.gz` — articles, transcripts, book extracts and quotes as plain-text blocks, gzip-sharded
+- `app/data/read-index.json` + `app/data/read/bodies.pack` — articles, transcripts, book extracts and quotes as plain-text blocks, each gzipped on its own and packed into one file; the index holds each text's byte offset and length (one text = one byte-range read)
+- `app/data/refresh-meta.json` — the full read index (urls, modified dates) for the optional startup refresh only
+- `app/data/search/` — the full-text index for the header search (`scripts/build-search.mjs`): `docs.json` plus one gzipped shard per two-letter word prefix
+- `app/data/img/` — the two podcast covers, resized to 360×360 (needs ImageMagick `convert`)
 - `app/data/coverage.json` — counts per section (the UI and the tests check against it)
 - `app/data/build-report.json` — warnings, and any text that looked addressed to an AI agent (reported, never followed)
 
@@ -125,12 +129,17 @@ kfoundation.org uses licensed fonts (Tiempos, Neue Haas Unica, Helvetica Neue Co
 
 ### Tests
 
-`tests/ui.mjs` runs the UI in Playwright Chromium at 1280×800, 1440×900 and 1920×1080, for two targets: `TARGET=electron` (app/ with a stub of the preload bridge) and `TARGET=web` (the web/ build served under a sub-path). It checks that every section loads, counts match `coverage.json`, search, audio playback in the persistent player, the YouTube embed URL, saving episodes (download through the bridge in the app, list only on the web), no decorative borders (1 px section hairlines only), text contrast in light and dark mode, the sidebar footer dark-mode toggle (switches, `aria-pressed`, persists across reloads, keyboard focus, contrast in both modes; no header toggle), Home without the visible heading block (one hidden h1, starts with the tiles), no "Continue" section on Home and no viewing history in local storage (`kft.recent.v1`) even after opening a topic, video, episode and text, the Topics layout (key tiles, A–Z rail, passages, key video, grouped items, pager, related topics), visible focus outlines, no console errors, no overflow or clipped text, and offline use (the web build through its service worker). Screenshots go to `shots/` (`web-` prefix for the web build). `tests/run.sh [electron|web|all] [viewport]` starts the local servers and runs them; Playwright is not a dependency of this repo, point `PW` at an installed copy. `tests/refresh-sim.mjs` runs the startup refresh in Node.
+- `tests/compat.mjs` — engine guard for Electron 11 (Chromium 87 / Node 12): ES2021 syntax, no newer APIs or CSS, main process CommonJS, esbuild lowering to chrome87/node12.
+- `tests/ui.mjs` — the UI in Playwright Chromium at 1280×800, 1440×900 and 1920×1080, for `TARGET=electron` (app/ with a stub of the preload bridge: config, version, data events) and `TARGET=web` (web/ served under a sub-path). Sections, counts against `coverage.json`, search and full-text search (one word, two-word AND, quoted phrase, diacritics, no result, cap 50 + show more, snippet marks, opening at the first match), audio player, YouTube embed URL and end-of-video reset, zero external links, the data fixes (4K Real Revolution, podcast uploads, Topic videos, places, caption codes, transcript dates and order, duplicates), Watch/Read sorting, Home order and video strip, the idle reset (Playwright clock), borders, contrast, dark mode, focus outlines, layout, console errors, offline use.
+- `tests/bench.mjs` — performance numbers and, with `CHECK=1`, the targets (boot payload, cover sizes, data operations < 2 ms, one transcript < 5 ms, bounded text cache).
+
+`tests/run.sh [electron|web|bench|all] [viewport]` starts the local servers and runs them (compat first). Playwright is not a dependency of this repo; point `PW` at an installed copy. `tests/refresh-sim.mjs` runs the startup refresh in Node.
 
 ## How it works
 
-- `src/main/main.js` (Electron main): one instance at a time; the window is shown when the page is ready, or after 4 seconds at the latest; serves `app/` from the bundle over a private `app://kft/` origin, with a data overlay in the user's Library (`~/Library/Application Support/Krishnamurti Foundation/data`) written by the startup refresh. External links open in the default browser; the window cannot navigate away; no permissions except full screen.
-- YouTube: the player is embedded from `youtube-nocookie.com`. Embeds need an https Referer (otherwise YouTube shows error 153), so the app sends `https://org.kfoundation.desktop/`, its bundle ID. "Open on YouTube" is always offered as a fallback.
-- `src/main/preload.cjs`: a fixed bridge (open link, download/remove episode, data-updated events). No Node access in the page.
-- `src/shared/build-lib.mjs`: the data builder used by both the build script and the app's refresh. Only allow-listed hosts are fetched (kfoundation.org, krishnamurticentre.org.uk, kftpublications.github.io, Podbean feeds). All site text is reduced to plain text and inserted with `textContent`.
-- No analytics, accounts or ads, and no viewing history. Reading size, listening position and the dark-mode choice stay in the app's local storage on that Mac.
+- `src/main/main.cjs` (Electron main, CommonJS for Electron 11 and 45): one instance; Centre kiosk mode (`config.cjs`); serves `app/` over a private `app://kft/` origin with `registerBufferProtocol` (small bundled files cached in memory, byte ranges for `bodies.pack`), with a data overlay in the user's Library written by the optional startup refresh (cheap change check first: ETags and WordPress `modified_after` counts). No external links and no browser: new windows are refused, the window cannot navigate away, frames may only load `https://www.youtube-nocookie.com/embed/<id>`, and `src/main/network.cjs` cancels every request outside the allowlist (`deploy/macos/network-allowlist.md`). No permissions except full screen.
+- YouTube: the player is embedded from `youtube-nocookie.com` with `enablejsapi=1`; the page listens to the player's postMessage events (no YouTube script is loaded) to return to the poster when a video ends and to keep the idle reset from firing while a video plays. Embeds need an https Referer (otherwise error 153), so the app sends `https://org.kfoundation.desktop/`, its bundle ID.
+- `src/main/preload.cjs`: a fixed bridge (settings, version, data-updated events). No Node access in the page, nothing that opens a browser.
+- `src/shared/build-lib.cjs`: the data builder used by the build script and the refresh. Only allow-listed hosts are fetched. All site text is reduced to plain text and inserted with `textContent`.
+- Performance: Home draws from `home-boot.json` before the indexes load; lists filter pre-normalised text over orders sorted once (integer date keys, one cached `Intl.Collator`); the global search is a single pass into rank buckets; a text is one byte range of `bodies.pack` and only the last 25 opened texts stay in memory; full-text search loads only the index shards for the query's words. Numbers: `tests/bench.mjs`.
+- No analytics, accounts or ads, and no viewing history. Reading size and the dark-mode choice stay in local storage; listening positions are cleared by the idle reset.

@@ -32,6 +32,28 @@ const embedUrl = (id, origin) => `https://www.youtube-nocookie.com/embed/${encod
 const AUDIO_NOTICE = 'These recordings are on YouTube as audio with a still image. They play in the YouTube player and need a connection.';
 // visible links to other sites (none are allowed anywhere in the app)
 const externalLinks = (page) => page.evaluate(() => [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter((h) => !/^#/.test(h) && !/^(css|js|img|fonts|data)\//.test(h)));
+// full-text search, computed here from the same index files and pack (expected results for the UI tests)
+const { words: ftWords, norm: ftNorm } = await import(pathToFileURL(join(ROOT, 'scripts/build-search.mjs')).href);
+const { gunzipSync } = await import('node:zlib');
+const ftDocs = JSON.parse(await readFile(join(ROOT, 'app/data/search/docs.json'), 'utf8'));
+const PACK = await readFile(join(ROOT, 'app/data/read/bodies.pack'));
+const readById = new Map(readIdx.items.map((i) => [i.id, i]));
+async function ftExpected(q) {
+  const phrases = [...q.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const ws = [...new Set(ftWords(q.replace(/"/g, ' ')))];
+  let acc = null;
+  for (const w of ws) {
+    let sh = {}; try { sh = JSON.parse(gunzipSync(await readFile(join(ROOT, 'app/data/search', w.slice(0, 2) + '.json.gz'))).toString()); } catch {}
+    const l = sh[w] || []; const m = new Map(); for (let i = 0, d = 0; i < l.length; i += 2) { d += l[i]; m.set(d, l[i + 1]); }
+    acc = acc ? new Map([...acc].filter(([d]) => m.has(d)).map(([d, c]) => [d, c + m.get(d)])) : m;
+  }
+  let ids = acc ? [...acc.keys()].map((d) => ftDocs[d]) : [];
+  if (phrases.length) {
+    const flat = (x) => ' ' + ftNorm(x).replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+    ids = ids.filter((id) => { const it = readById.get(id); const text = flat(JSON.parse(gunzipSync(PACK.subarray(it.o, it.o + it.l))).map((b) => b.x || '').join(' ')); return phrases.every((p) => text.includes(flat(p))); });
+  }
+  return { transcripts: ids.filter((id) => readById.get(id).kind === 'transcript').length, texts: ids.filter((id) => readById.get(id).kind !== 'transcript').length };
+}
 const WAV = await readFile(process.env.WAV || join(ROOT, 'tests/silence.wav')).catch(() => null);
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROME || undefined, args: ['--ignore-certificate-errors', '--autoplay-policy=no-user-gesture-required'] });
@@ -465,7 +487,7 @@ for (const vp of VPS) {
   {
     // no external links on any kind of page; nothing asks the bridge to open a browser
     const bad = [];
-    for (const hsh of ['#/home', '#/topics/love', '#/topics/' + encodeURIComponent(topicsData.find((t) => t.items.some((i) => i.type === 'link')).id), '#/watch/full', '#/video/' + catalog.videos.find((v) => v.as && !v.hidden).id, '#/listen/uoc', '#/episode/' + pods.shows.uoc.episodes[0].key, '#/read/transcripts', '#/read/' + readIdx.items.find((i) => i.kind === 'article').id, '#/about']) {
+    for (const hsh of ['#/home', '#/topics/love', '#/topics/' + encodeURIComponent(topicsData.find((t) => t.items.some((i) => i.type === 'link')).id), '#/watch/full', '#/video/' + catalog.videos.find((v) => v.kind === 'full' && !v.hidden).id, '#/listen/uoc', '#/episode/' + pods.shows.uoc.episodes[0].key, '#/read/transcripts', '#/read/' + readIdx.items.find((i) => i.kind === 'article').id, '#/about']) {
       await go(page, hsh); const ex = await externalLinks(page); if (ex.length) bad.push(hsh + ': ' + ex.slice(0, 2).join(' '));
     }
     ok(`${tag} zero external links across Home, Topic, Watch, Video, Listen, Episode, Read, About`, !bad.length, bad.join(' | '));
@@ -571,6 +593,45 @@ for (const vp of VPS) {
     await p2.clock.runFor(30 * 60000);
     ok(`${tag} no idle reset while a video plays`, (await p2.evaluate(() => location.hash)).startsWith('#/video/') && (await p2.locator('.video-wrap iframe').count()) === 1);
     await p2.close();
+  }
+
+  {
+    // full-text search in the header search: "In transcripts" after the title results
+    const ftGo = async (q) => { await page.goto(BASE + '#/search?q=' + encodeURIComponent(q)); await page.waitForSelector('main h1'); await page.waitForFunction(() => { const b = document.querySelector('[data-group=ft-transcripts]'); return b && !b.hasAttribute('aria-busy'); }, null, { timeout: 30000 }); await page.waitForTimeout(300); };
+    const ftCount = async () => { const t = await page.locator('[data-group=ft-transcripts] .label').first().textContent().catch(() => ''); return /In transcripts · ([\d,]+)/.test(t) ? num(t.split('·')[1]) : 0; };
+    await ftGo('conditioning');
+    const e1 = await ftExpected('conditioning');
+    const order = await page.evaluate(() => [...document.querySelectorAll('main .search-group')].map((g) => g.dataset.group));
+    ok(`${tag} full text: one word ("conditioning") finds ${e1.transcripts} transcripts`, (await ftCount()) === e1.transcripts && e1.transcripts > 50, `${await ftCount()} vs ${e1.transcripts}`);
+    ok(`${tag} full text: "In transcripts" comes after the title/place/topic groups`, order.indexOf('ft-transcripts') === order.filter((g) => !/^ft-/.test(g)).length, order.join(','));
+    ok(`${tag} full text: at most 50 rows, then "Show more"`, (await page.locator('[data-group=ft-transcripts] .row.ft').count()) === 50 && await page.locator('[data-group=ft-transcripts] .load-more').isVisible());
+    await page.waitForFunction(() => document.querySelectorAll('[data-group=ft-transcripts] .row.ft .snip mark').length >= 3, null, { timeout: 20000 });
+    const r1 = await page.evaluate(() => { const r = document.querySelector('[data-group=ft-transcripts] .row.ft'); return { t: r.querySelector('.t').textContent, m: r.querySelector('.m').textContent, mark: r.querySelector('.snip mark')?.textContent, snip: r.querySelector('.snip').textContent, html: r.querySelector('.snip').innerHTML }; });
+    ok(`${tag} full text: rows show title, recording date, match count and a snippet with the word marked`, r1.t.length > 3 && /\d{4}/.test(r1.m) && /match/.test(r1.m) && /^conditioning$/i.test(r1.mark || '') && r1.snip.length > 40 && !/<(?!\/?mark>)/.test(r1.html), JSON.stringify(r1).slice(0, 220));
+    const counts = await page.locator('[data-group=ft-transcripts] .row.ft .m').evaluateAll((els) => els.map((e) => Number((/([\d,]+) match/.exec(e.textContent) || [0, '0'])[1].replace(/,/g, ''))));
+    ok(`${tag} full text: ranked by match count`, counts.every((c, i) => i === 0 || counts[i - 1] >= c), counts.slice(0, 6).join(','));
+    // clicking opens the transcript at the first match
+    await page.locator('[data-group=ft-transcripts] .row.ft').first().click();
+    await page.waitForSelector('.prose .hit mark', { timeout: 15000 });
+    const hit = await page.evaluate(() => { const e = document.querySelector('.prose .hit'); const b = e.getBoundingClientRect(); return { top: b.top, vh: innerHeight, mark: e.querySelector('mark').textContent, first: [...document.querySelectorAll('.prose p, .prose li, .prose blockquote, .prose h3')].findIndex((x) => /conditioning/i.test(x.textContent)) === [...document.querySelectorAll('.prose p, .prose li, .prose blockquote, .prose h3')].indexOf(e) }; });
+    ok(`${tag} full text: result opens the transcript scrolled to the first match, word marked`, hit.top >= 0 && hit.top < hit.vh && /conditioning/i.test(hit.mark) && hit.first, JSON.stringify(hit));
+    // two words = AND
+    await ftGo('fear death');
+    const e2 = await ftExpected('fear death');
+    ok(`${tag} full text: two words AND ("fear death": ${e2.transcripts})`, (await ftCount()) === e2.transcripts && e2.transcripts < (await ftExpected('fear')).transcripts, `${await ftCount()} vs ${e2.transcripts}`);
+    // quoted phrase, checked against the text
+    await ftGo('"choiceless awareness"');
+    const e3 = await ftExpected('"choiceless awareness"');
+    const and3 = await ftExpected('choiceless awareness');
+    ok(`${tag} full text: "quoted phrase" verified in the text (${e3.transcripts} of ${and3.transcripts} AND matches)`, (await ftCount()) === e3.transcripts && e3.transcripts > 0 && e3.transcripts <= and3.transcripts, `${await ftCount()} vs ${e3.transcripts}`);
+    // diacritics folded
+    await ftGo('méditation');
+    const d1 = await ftCount();
+    await ftGo('meditation');
+    ok(`${tag} full text: diacritics folded ("méditation" = "meditation")`, d1 === (await ftCount()) && d1 > 0, `${d1} vs ${await ftCount()}`);
+    // no result
+    await ftGo('zzqxjvw');
+    ok(`${tag} full text: no result shows the empty message, no rows`, (await page.locator('.row.ft').count()) === 0 && (await page.locator('main .empty').count()) >= 1);
   }
 
   ok(`${tag} no console errors`, !errs.length, errs.slice(0, 5).join(' | '));

@@ -12,7 +12,6 @@ const { app, BrowserWindow, protocol, session, ipcMain, net, Menu, powerMonitor 
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
-const zlib = require('zlib');
 const { loadConfig } = require('./config.cjs');
 const { allowRequest, EMBED_RE } = require('./network.cjs');
 const lib = require('../shared/build-lib.cjs');
@@ -221,8 +220,6 @@ async function refreshData() {
     const since = String(meta.generatedAt || '').replace(/Z$/, '');
     const state = await changedSince(since);
     if (state === null) { win.webContents.send('kft:data', { state: 'current' }); return; }
-    let prevOverlay = null;
-    try { prevOverlay = JSON.parse(zlib.gunzipSync(await fsp.readFile(join(OVERLAY, 'read', 'overlay.json.gz'))).toString('utf8')); } catch (e) {}
     const get = async (url) => { const r = await httpGet(url); if (!r) return null; if (r.status === 400 && /[?&]page=/.test(url)) return '[]'; return r.status >= 200 && r.status < 300 ? r.text : null; };
     const io = {
       text: get,
@@ -237,7 +234,7 @@ async function refreshData() {
     // only accept a refresh whose core libraries arrived; otherwise keep what we have
     if (!out.catalog.videos.length || !out.shows.uoc.count || !out.shows.collection.count) throw new Error('incomplete refresh');
     await fsp.mkdir(OVERLAY, { recursive: true });
-    await writeData(OVERLAY, out, { overlay: true, prevMeta: meta, prevOverlay });
+    await writeData(OVERLAY, out, { overlay: true, prevMeta: meta, prevTopics: prevTopics.topics });
     await fsp.writeFile(STATE, JSON.stringify(state));
     const c = out.coverage; const diff = [];
     const d = (n, a, b) => { if (b > a) diff.push('+' + (b - a) + ' ' + n); };

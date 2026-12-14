@@ -34,15 +34,27 @@ const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0
 const thumb = (id, q = 'mqdefault') => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/${q}.jpg`;
 
 // ---------- data ----------
-const D = { catalog: null, podcasts: null, topics: null, read: null, coverage: null, shardCache: new Map() };
+// Startup: data/home-boot.json (a few KB) draws Home at once; the library indexes load right after, in the background
+// (or first, when the app opens on another page). Index files are fetched with a version query (?v=<build>) so the
+// HTTP cache / service worker can keep them; only the tiny boot and coverage files are revalidated each time.
+const D = { boot: null, catalog: null, podcasts: null, topics: null, read: null, coverage: null, ready: false, loading: null, ver: '' };
 const IDX = {};
-async function getJSON(path) { const r = await fetch(path, { cache: 'no-cache' }); if (!r.ok) throw new Error(path + ' ' + r.status); return r.json(); }
-async function loadAll() {
-  const [catalog, podcasts, topics, read, coverage] = await Promise.all(['data/catalog.json', 'data/podcasts.json', 'data/topics.json', 'data/read-index.json', 'data/coverage.json'].map(getJSON));
-  Object.assign(D, { catalog, podcasts, topics, read, coverage });
-  D.shardCache.clear();
-  buildIndexes();
+async function getJSON(path, fresh) { const r = await fetch(fresh ? path : `${path}?v=${D.ver}`, fresh ? { cache: 'no-cache' } : undefined); if (!r.ok) throw new Error(path + ' ' + r.status); return r.json(); }
+async function loadBoot() {
+  D.boot = await getJSON('data/home-boot.json', true);
+  D.coverage = D.boot.coverage;
+  D.ver = encodeURIComponent(String(D.coverage.packId || '') + String(D.coverage.generatedAt || '').replace(/[^0-9A-Za-z]/g, ''));
 }
+async function loadAll() {
+  const [catalog, podcasts, topics, read] = await Promise.all(['data/catalog.json', 'data/podcasts.json', 'data/topics.json', 'data/read-index.json'].map((f) => getJSON(f)));
+  const places = catalog.places || [];
+  for (const v of catalog.videos) if (typeof v.pl === 'number') v.pl = places[v.pl];
+  Object.assign(D, { catalog, podcasts, topics, read });
+  BODY.clear();
+  buildIndexes();
+  D.ready = true;
+}
+const ensureData = () => D.loading || (D.loading = loadAll());
 // Sorting and filtering work on keys computed once per data load: integer YYYYMMDD dates, one ASCII-folded text per
 // item, a single cached collator, and canonical orders sorted once per list (filtering keeps their order).
 const COLL = new Intl.Collator('en', { sensitivity: 'base' });
@@ -105,16 +117,25 @@ function ordered(list, key, sorts) {
   return m[key];
 }
 
+// One text = one byte range of data/read/bodies.pack (or overlay.pack after a refresh), gzipped on its own.
+// The last 25 texts opened are kept (LRU), so memory stays flat over a day of use.
+const BODY = new Map(); const BODY_MAX = 25;
+async function gunzipJSON(buf) { return JSON.parse(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text()); }
 async function readBody(item) {
-  if (!item?.sh) return null;
-  if (!D.shardCache.has(item.sh)) D.shardCache.set(item.sh, (async () => {
-    const r = await fetch(`data/read/${item.sh}.json.gz`);
-    if (!r.ok) throw new Error('shard ' + item.sh);
-    const ds = r.body.pipeThrough(new DecompressionStream('gzip'));
-    return JSON.parse(await new Response(ds).text());
-  })());
-  const shard = await D.shardCache.get(item.sh);
-  return shard[item.id] || null;
+  if (!item || !item.l) return null;
+  if (BODY.has(item.id)) { const p = BODY.get(item.id); BODY.delete(item.id); BODY.set(item.id, p); return p; }
+  const p = (async () => {
+    const url = `data/read/${item.pk ? 'overlay' : 'bodies'}.pack?v=${D.ver}`;
+    const r = await fetch(url, { headers: { Range: `bytes=${item.o}-${item.o + item.l - 1}` } });
+    if (!r.ok) throw new Error('text ' + item.id);
+    let buf = await r.arrayBuffer();
+    if (r.status !== 206 && buf.byteLength !== item.l) buf = buf.slice(item.o, item.o + item.l); // a server that ignores Range
+    return gunzipJSON(buf);
+  })();
+  BODY.set(item.id, p);
+  while (BODY.size > BODY_MAX) BODY.delete(BODY.keys().next().value);
+  p.catch(() => BODY.delete(item.id));
+  return p;
 }
 
 // No viewing history is kept (shared Centre Macs); clear the old one (kft.recent.v1) left by earlier versions.
@@ -126,10 +147,12 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = fal
 
 // ---------- cards ----------
 function videoMeta(v) { return [v.pl, fmtDate(v.r, true) || fmtDate(v.d, true)].filter(Boolean).join(' · '); }
-function videoBadge(v) { return v.kind === 'short' ? 'Short' : IDX.isAudioOnly(v) ? 'Audio' : v.q4k ? 'Film · 4K' : IDX.isDoc(v) ? 'Film' : v.aud ? 'Audio extract' : v.kind === 'extract' ? 'Extract' : v.kind === 'full' ? 'Full' : v.kind === 'podcast' ? 'Podcast' : null; }
+function videoBadge(v) { return v.kind === 'short' ? 'Short' : (IDX.isAudioOnly ? IDX.isAudioOnly(v) : v._audio) ? 'Audio' : v.q4k ? 'Film · 4K' : (IDX.isDoc ? IDX.isDoc(v) : v._doc) ? 'Film' : v.aud ? 'Audio extract' : v.kind === 'extract' ? 'Extract' : v.kind === 'full' ? 'Full' : v.kind === 'podcast' ? 'Podcast' : null; }
+// The first cards of a page load straight away; the rest lazily. Explicit sizes avoid layout shifts.
+let eagerLeft = 0; const EAGER = 8;
 function thumbEl(id, alt = '', label = '') {
   const wrap = h('div', { class: 'thumb' });
-  const img = h('img', { src: thumb(id), alt, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+  const img = h('img', { src: thumb(id), alt, width: 320, height: 180, loading: eagerLeft-- > 0 ? 'eager' : 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
   img.addEventListener('error', () => { wrap.classList.add('ph'); img.remove(); wrap.prepend(h('span', { class: 'ph-text', text: 'Image needs a connection' })); }, { once: true });
   wrap.append(img);
   if (label) wrap.append(h('span', { class: 'badge', text: label }));
@@ -140,15 +163,14 @@ function videoCard(v) {
 }
 function showArt(show) { return `data/img/podcast-${show}.jpg`; }
 function episodeRow(e) {
-  const show = D.podcasts.shows[e.show];
   return h('a', { class: 'row', href: `#/episode/${encodeURIComponent(e.key)}` },
-    h('img', { class: 'art', src: showArt(e.show), alt: '', loading: 'lazy' }),
-    h('div', null, h('div', { class: 't', text: e.t }), h('div', { class: 'm', text: [show.key === 'uoc' ? 'Urgency of Change' : 'The Krishnamurti Collection', e.n ? 'Ep. ' + e.n : '', fmtDate(e.date, true)].filter(Boolean).join(' · ') })),
+    h('img', { class: 'art', src: showArt(e.show), alt: '', width: 76, height: 76, loading: 'lazy' }),
+    h('div', null, h('div', { class: 't', text: e.t }), h('div', { class: 'm', text: [e.show === 'uoc' ? 'Urgency of Change' : 'The Krishnamurti Collection', e.n ? 'Ep. ' + e.n : '', fmtDate(e.date, true)].filter(Boolean).join(' · ') })),
     h('div', { class: 'side tnum', text: fmtMins(e.dur) }));
 }
 function audioRow(v) {
   return h('a', { class: 'row', href: `#/video/${encodeURIComponent(v.id)}` },
-    h('img', { class: 'art', src: thumb(v.id, 'default'), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: (e) => { e.target.removeAttribute('src'); } }),
+    h('img', { class: 'art', src: thumb(v.id, 'default'), alt: '', width: 76, height: 76, loading: 'lazy', referrerpolicy: 'no-referrer', onerror: (e) => { e.target.removeAttribute('src'); } }),
     h('div', null, h('div', { class: 't', text: v.t }), h('div', { class: 'm', text: [IDX.genreName(v).join(', '), videoMeta(v)].filter(Boolean).join(' · ') })),
     h('div', { class: 'side', text: 'YouTube audio' }));
 }
@@ -213,9 +235,12 @@ function homeVideos(n = 8) {
 }
 view.home = () => {
   const c = D.coverage;
-  const latestVideos = homeVideos();
-  const latestEps = [...D.podcasts.shows.uoc.episodes.slice(0, 3), ...D.podcasts.shows.collection.episodes.slice(0, 3)].sort((a, b) => String(ymd(b.date)).localeCompare(String(ymd(a.date))));
-  const featured = D.topics.topics.filter((t) => t.featured);
+  // before the library indexes are loaded Home draws from home-boot.json (same selection, made at build time)
+  const B = D.ready ? null : D.boot;
+  const latestVideos = B ? B.videos : homeVideos();
+  const latestEps = (B ? B.episodes.slice() : [...D.podcasts.shows.uoc.episodes.slice(0, 3), ...D.podcasts.shows.collection.episodes.slice(0, 3)]).sort((a, b) => ymdInt(b.date) - ymdInt(a.date));
+  const featured = B ? B.featured : D.topics.topics.filter((t) => t.featured).map((t) => ({ id: t.id, name: t.name, n: t.items.length }));
+  const articles = B ? B.articles : IDX.readKind('article').slice(0, 6);
   const tiles = h('div', { class: 'tile-grid' },
     tile('#/topics', 'Topics', `${nf.format(c.topics.topics)} topics · ${nf.format(c.topics.items)} items`),
     tile('#/watch', 'Watch', `${nf.format(c.watch.extracts)} extracts · ${nf.format(c.watch.full)} full-length · ${nf.format(c.watch.documentaries)} films`),
@@ -226,8 +251,8 @@ view.home = () => {
     tiles,
     h('section', { class: 'section' }, sectionHead('Latest videos', '#/watch'), h('div', { class: 'grid', 'data-grid': '' }, latestVideos.map(videoCard))),
     h('section', { class: 'section' }, sectionHead('Latest podcast episodes', '#/listen'), h('div', { class: 'grid rows' }, latestEps.map(episodeRow))),
-    h('section', { class: 'section' }, sectionHead('Key Topics', '#/topics', 'All topics'), h('div', { class: 'featured-grid' }, featured.map((t) => h('a', { href: `#/topics/${encodeURIComponent(t.id)}` }, h('h3', { text: t.name }), h('div', { class: 'm small muted', text: `${t.items.length} items` }))))),
-    h('section', { class: 'section' }, sectionHead('Articles', '#/read/articles'), h('div', { class: 'grid rows' }, IDX.readKind('article').slice(0, 6).map(readRow))),
+    h('section', { class: 'section' }, sectionHead('Key Topics', '#/topics', 'All topics'), h('div', { class: 'featured-grid' }, featured.map((t) => h('a', { href: `#/topics/${encodeURIComponent(t.id)}` }, h('h3', { text: t.name }), h('div', { class: 'm small muted', text: `${t.n} items` }))))),
+    h('section', { class: 'section' }, sectionHead('Articles', '#/read/articles'), h('div', { class: 'grid rows' }, articles.map(readRow))),
   );
   function tile(href, t, m) { return h('a', { class: 'tile', href }, h('h2', { text: t }), h('div', { class: 'm', text: m })); }
 };
@@ -415,7 +440,7 @@ view.video = (id) => {
     fact('Subtitles', (v.cl || []).map(langName).join(', '));
   }
   const acts = h('div', { class: 'actions' });
-  const tr = v?.tr && IDX.readBySlug.get(v.tr);
+  const tr = v?.tr && IDX.readItem.get(v.tr);
   if (tr) acts.append(h('a', { class: 'btn primary', href: `#/read/${encodeURIComponent(tr.id)}`, text: 'Read transcript' }));
   const ep = v?.ep && IDX.episode.get(v.ep);
   if (ep) acts.append(h('a', { class: 'btn', href: `#/episode/${encodeURIComponent(ep.key)}`, text: 'Podcast episode in Listen' }));
@@ -530,11 +555,20 @@ view.listen = (tab = 'audio', params) => {
   }
   return frag(out);
 };
+// episode descriptions are not in podcasts.json: they come from small shards (data/ep/<show>-NNN.json) when needed
+const EPD = new Map();
+async function episodeDesc(e) {
+  if (e.desc != null) return e.desc;
+  if (!e.ds) return '';
+  if (!EPD.has(e.ds)) EPD.set(e.ds, getJSON(`data/ep/${e.ds}.json`).catch((err) => { EPD.delete(e.ds); throw err; }));
+  return (await EPD.get(e.ds))[e.key] || '';
+}
 view.episode = (key) => {
   const e = IDX.episode.get(key);
   if (!e) return notFound();
   const show = D.podcasts.shows[e.show];
-  const desc = h('div', { class: 'desc' }, String(e.desc || '').split(/\n\s*\n/).filter(Boolean).map((p) => h('p', { text: p })));
+  const desc = h('div', { class: 'desc' });
+  episodeDesc(e).then((t) => desc.replaceChildren(...String(t || '').split(/\n\s*\n/).filter(Boolean).map((p) => h('p', { text: p })))).catch(() => {});
   const ch = (e.chapters || []).length ? h('section', { class: 'section' }, h('div', { class: 'label', style: 'margin-bottom:6px', text: 'Chapters' }), h('ol', { class: 'chapters' }, e.chapters.map((c) => h('li', null, h('button', { disabled: c.s == null ? true : null, onclick: () => { playEpisode(e, c.s); } }, h('span', { class: 'ct', text: c.s != null ? fmtDur(c.s) : '' }), h('span', null, h('strong', { text: c.t }), c.src ? h('div', { class: 'small muted', text: c.src }) : null)))))) : null;
   const topics = IDX.topicsByRef.get('e:' + key) || [];
   return frag(
@@ -567,11 +601,12 @@ view.read = (tab = 'articles', params) => {
   const c = D.coverage.read;
   return frag(head('Read', `${nf.format(c.articles)} articles · ${nf.format(c.transcripts)} transcripts · ${nf.format(c.extracts)} book extracts · ${nf.format(c.quotes)} quote collections`, 'Articles, transcripts, book extracts and quotes from kfoundation.org. All of it is stored in the app and readable offline.'), tabs('read', READ_TABS, tab, (k) => IDX.readKind(READ_TABS.find((t) => t[0] === k)[2]).length), fb.bar, list);
 };
-view.reader = (id) => {
+view.reader = (id, params) => {
   const it = IDX.readItem.get(id);
   if (!it) return notFound();
+  const hl = params && params.get('hl');
   const body = h('div', { class: 'prose', style: `--reader-size:${localStorage.getItem('kft.readerSize') || 20}px` }, h('p', { class: 'muted', text: 'Loading…' }));
-  readBody(it).then((blocks) => { body.replaceChildren(blocks ? renderBlocks(blocks, it.kind === 'transcript') : h('p', { text: 'This text could not be loaded.' })); }).catch(() => body.replaceChildren(h('p', { text: 'This text could not be loaded.' })));
+  readBody(it).then((blocks) => { body.replaceChildren(blocks ? renderBlocks(blocks, it.kind === 'transcript') : h('p', { text: 'This text could not be loaded.' })); if (blocks && hl) showFirstMatch(body, hl); }).catch(() => body.replaceChildren(h('p', { text: 'This text could not be loaded.' })));
   const size = (d) => { const n = Math.min(28, Math.max(15, (Number(localStorage.getItem('kft.readerSize')) || 20) + d)); localStorage.setItem('kft.readerSize', n); body.style.setProperty('--reader-size', n + 'px'); };
   const meta = [it.source, it.place, fmtDate(it.rec, 'full'), it.words ? `${nf.format(it.words)} words` : ''].filter(Boolean).join(' · ');
   const acts = h('div', { class: 'actions' }, h('span', { class: 'reader-tools' }, h('button', { class: 'icon-btn', 'aria-label': 'Smaller text', onclick: () => size(-1), text: 'A−' }), h('button', { class: 'icon-btn', 'aria-label': 'Larger text', onclick: () => size(1), text: 'A+' })));
@@ -608,32 +643,159 @@ function renderBlocks(blocks, transcript) {
 
 
 // Search
+// Titles/places/years/genres/chapters/topics: one pre-normalised document per item, built when the browser is idle
+// after loading (or on the first search). A query is one pass that sorts hits into 4 rank buckets per result group
+// (exact title, title starts with, all words in title, elsewhere): the same order as sorting by rank, without sorting.
 function buildSearch() {
+  if (IDX.search) return;
   const docs = [];
-  for (const v of D.catalog.videos) if (!v.hidden) docs.push({ type: IDX.isAudioOnly(v) ? 'audio' : 'video', ref: v.id, title: v.t, hay: norm(`${v.t} ${v.pl || ''} ${ymd(v.r) || ''} ${IDX.genreName(v).join(' ')} ${v.kind === 'short' ? 'short' : ''}`) });
-  for (const e of IDX.episode.values()) docs.push({ type: 'episode', ref: e.key, title: e.t, hay: norm(`${e.t} ${e.theme || ''} ${e.series || ''} ${e.place || ''} ${e.year || ''} ${(e.chapters || []).map((c) => c.t + ' ' + c.src).join(' ')}`) });
-  for (const i of D.read.items) docs.push({ type: 'read', ref: i.id, title: i.title, hay: norm(`${i.title} ${i.source || ''} ${i.place || ''} ${ymd(i.rec) || ''} ${KIND_LABEL[i.kind]}`) });
-  for (const t of D.topics.topics) docs.push({ type: 'topic', ref: t.id, title: t.name, hay: norm(t.name) });
+  const add = (type, ref, title, hay) => docs.push({ type, ref, title, nt: norm(title).trim(), hay: norm(hay) });
+  for (const v of D.catalog.videos) if (!v.hidden) add(IDX.isAudioOnly(v) ? 'audio' : 'video', v.id, v.t, `${v.t} ${v.pl || ''} ${ymd(v.r) || ''} ${IDX.genreName(v).join(' ')} ${v.kind === 'short' ? 'short' : ''}`);
+  for (const e of IDX.episode.values()) add('episode', e.key, e.t, `${e.t} ${e.theme || ''} ${e.series || ''} ${e.place || ''} ${e.year || ''} ${(e.chapters || []).map((c) => c.t + ' ' + c.src).join(' ')}`);
+  for (const i of D.read.items) add('read', i.id, i.title, `${i.title} ${i.source || ''} ${i.place || ''} ${ymd(i.rec) || ''} ${KIND_LABEL[i.kind]}`);
+  for (const t of D.topics.topics) add('topic', t.id, t.name, t.name);
   IDX.search = docs;
 }
+const SEARCH_GROUPS = [['topic', 'Topics'], ['video', 'Videos'], ['audio', 'Audio talks'], ['episode', 'Podcast episodes'], ['read', 'Articles, transcripts and texts']];
+function searchTitles(q) {
+  buildSearch();
+  const ts = toks(q); const nq = norm(q).trim();
+  const G = {}; for (const [k] of SEARCH_GROUPS) G[k] = [[], [], [], []];
+  let n = 0;
+  if (ts.length) for (const d of IDX.search) {
+    if (!hasAll(d.hay, ts)) continue;
+    G[d.type][d.nt === nq ? 0 : d.nt.startsWith(nq) ? 1 : hasAll(d.nt, ts) ? 2 : 3].push(d); n++;
+  }
+  const out = {}; for (const k in G) out[k] = G[k][0].concat(G[k][1], G[k][2], G[k][3]);
+  return { groups: out, total: n };
+}
+
+// Full text of transcripts, articles and book extracts: a build-time inverted index (scripts/build-search.mjs) in
+// data/search/<2-letter prefix>.json.gz, fetched only for the words of a query and kept for the session.
+// Words are AND-ed; a "quoted phrase" is checked against the text itself. Ranked by number of matches.
+const STOP = new Set('a an and are as at be but by for from had has have he her his i if in into is it its me my no not of on or our she so than that the their them then there these they this those to was we were what when where which who will with you your all any been being can could did do does just more most must one only other over same should some such too up very would also about after again against am because before both each few further here how itself let ll nor off once out own re s t ve while why yours'.split(' '));
+const ftWords = (s) => norm(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 2 && !STOP.has(w));
+const flat = (s) => ` ${norm(s).replace(/[^a-z0-9]+/g, ' ').trim()} `; // for phrase checks: words separated by single spaces
+const FT = { docs: null, shards: new Map() };
+function ftShard(p) {
+  if (!FT.shards.has(p)) FT.shards.set(p, fetch(`data/search/${p}.json.gz?v=${D.ver}`).then((r) => (r.ok ? r.arrayBuffer().then(gunzipJSON) : {})).catch(() => { FT.shards.delete(p); return {}; }));
+  return FT.shards.get(p);
+}
+function ftQuery(q) {
+  const phrases = []; q.replace(/"([^"]+)"/g, (m, x) => { if (flat(x).trim()) phrases.push(x); return ' '; });
+  const words = [...new Set(ftWords(q.replace(/"/g, ' ')))];
+  return { words, phrases };
+}
+async function ftSearch(q) {
+  const { words, phrases } = ftQuery(q);
+  if (!words.length) return { hits: [], words, phrases };
+  if (!FT.docs) FT.docs = getJSON('data/search/docs.json').catch((e) => { FT.docs = null; throw e; });
+  const prefixes = [...new Set(words.map((w) => w.slice(0, 2)))];
+  const [docs, ...shards] = await Promise.all([FT.docs, ...prefixes.map(ftShard)]);
+  const lists = words.map((w) => shards[prefixes.indexOf(w.slice(0, 2))][w] || []).sort((a, b) => a.length - b.length);
+  if (lists.some((l) => !l.length)) return { hits: [], words, phrases };
+  // smallest posting list first; then keep only documents that every other word's list has (AND), summing counts
+  let acc = new Map(); for (let i = 0, d = 0; i < lists[0].length; i += 2) { d += lists[0][i]; acc.set(d, lists[0][i + 1]); }
+  for (let k = 1; k < lists.length && acc.size; k++) { const next = new Map(); const l = lists[k]; for (let i = 0, d = 0; i < l.length; i += 2) { d += l[i]; const c = acc.get(d); if (c != null) next.set(d, c + l[i + 1]); } acc = next; }
+  const hits = [];
+  for (const [pos, c] of acc) { const it = IDX.readItem.get(docs[pos]); if (it) hits.push({ it, c }); }
+  hits.sort((a, b) => (b.c - a.c) || ((b.it.rk || 0) - (a.it.rk || 0)));
+  return { hits, words, phrases };
+}
+// keep hits whose text contains every quoted phrase (best-ranked first, at most `max` checked)
+async function ftPhrases(hits, phrases, max = 400) {
+  if (!phrases.length) return hits;
+  const want = phrases.map(flat);
+  const out = []; const todo = hits.slice(0, max);
+  for (let i = 0; i < todo.length; i += 8) {
+    const batch = await Promise.all(todo.slice(i, i + 8).map(async (h0) => { const b = await readBody(h0.it).catch(() => null); const text = flat((b || []).map((x) => x.x || '').join(' ')); return want.every((p) => text.indexOf(p) >= 0) ? h0 : null; }));
+    for (const x of batch) if (x) out.push(x);
+  }
+  return out;
+}
+// text with the query words (or phrases) wrapped in <mark>, built with h(): never innerHTML
+function markText(text, words, phrases) {
+  const n = norm(text); const ranges = [];
+  for (const p of phrases) { const fp = norm(p).replace(/[^a-z0-9]+/g, ' ').trim(); if (!fp) continue; const re = new RegExp(fp.split(' ').map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^a-z0-9]+'), 'g'); let m; while ((m = re.exec(n))) { ranges.push([m.index, m.index + m[0].length]); if (!m[0].length) re.lastIndex++; } }
+  for (const w of words) { const re = new RegExp('(^|[^a-z0-9])(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![a-z0-9])', 'g'); let m; while ((m = re.exec(n))) ranges.push([m.index + m[1].length, m.index + m[1].length + w.length]); }
+  ranges.sort((a, b) => a[0] - b[0]);
+  const out = []; let at = 0;
+  for (const [s0, e0] of ranges) { if (s0 < at) continue; if (s0 > at) out.push(text.slice(at, s0)); out.push(h('mark', { text: text.slice(s0, e0) })); at = e0; }
+  if (at < text.length) out.push(text.slice(at));
+  return { nodes: out, first: ranges.length ? ranges[0][0] : -1 };
+}
+function snippetOf(blocks, words, phrases) {
+  for (const b of blocks || []) {
+    if (!b.x) continue;
+    const r = markText(b.x, words, phrases);
+    if (r.first < 0) continue;
+    const from = Math.max(0, r.first - 90); const cut = b.x.slice(from, r.first + 150);
+    const piece = (from ? '…' : '') + cut.replace(/^\S*\s/, from ? '' : '$&') + (r.first + 150 < b.x.length ? '…' : '');
+    return markText(piece, words, phrases).nodes;
+  }
+  return null;
+}
+function ftRow(hit, q, words, phrases) {
+  const it = hit.it;
+  const snip = h('div', { class: 'snip small' });
+  const row = h('a', { class: 'row noart ft', href: `#/read/${encodeURIComponent(it.id)}?hl=${encodeURIComponent(q)}` },
+    h('div', null, h('div', { class: 't' }, h('span', { class: 'kind', text: KIND_LABEL[it.kind] || it.kind }), it.title), h('div', { class: 'm', text: [fmtDate(it.rec, true), it.place, `${nf.format(hit.c)} match${hit.c === 1 ? '' : 'es'}`].filter(Boolean).join(' · ') }), snip),
+    h('div', { class: 'side' }));
+  SNIP.push(() => readBody(it).then((b) => { const n = snippetOf(b, words, phrases); if (n) snip.replaceChildren(...n); }).catch(() => {}));
+  pumpSnippets();
+  return row;
+}
+// snippets load a few texts at a time
+const SNIP = []; let snipBusy = 0;
+function pumpSnippets() { while (snipBusy < 4 && SNIP.length) { snipBusy++; SNIP.shift()().finally(() => { snipBusy--; pumpSnippets(); }); } }
+// in the reader: scroll to the first paragraph that matches the search and mark the words in it
+function showFirstMatch(body, q) {
+  const { words, phrases } = ftQuery(q);
+  for (const el of body.querySelectorAll('p, li, blockquote, h3')) {
+    const r = markText(el.textContent, words, phrases);
+    if (r.first < 0) continue;
+    el.replaceChildren(...r.nodes); el.classList.add('hit');
+    el.scrollIntoView({ block: 'center' });
+    return el;
+  }
+  return null;
+}
+
 view.search = (q) => {
-  if (!IDX.search) buildSearch();
-  const toks = norm(q).split(/\s+/).filter(Boolean);
-  const res = toks.length ? IDX.search.filter((d) => toks.every((t) => d.hay.includes(t))) : [];
-  const score = (d) => { const t = norm(d.title); return (t === norm(q) ? 0 : t.startsWith(norm(q)) ? 1 : toks.every((x) => t.includes(x)) ? 2 : 3); };
-  res.sort((a, b) => score(a) - score(b));
-  const groups = [['topic', 'Topics'], ['video', 'Videos'], ['audio', 'Audio talks'], ['episode', 'Podcast episodes'], ['read', 'Articles, transcripts and texts']];
-  const out = [head(q ? `Search: “${q}”` : 'Search', `${nf.format(res.length)} results`, 'Searches titles, places, years, genres, podcast chapters, books and topics across the whole app.')];
-  if (q && !res.length) out.push(h('div', { class: 'empty', text: 'No results. Try fewer or different words.' }));
-  for (const [type, name] of groups) {
-    const g = res.filter((d) => d.type === type);
+  const { groups, total } = searchTitles(q);
+  const out = [head(q ? `Search: “${q}”` : 'Search', `${nf.format(total)} results`, 'Searches titles, places, years, genres, podcast chapters, books and topics across the whole app, and the full text of transcripts, articles and book extracts.')];
+  const ftq = ftQuery(q);
+  if (q && !total && !ftq.words.length) out.push(h('div', { class: 'empty', text: 'No results. Try fewer or different words.' }));
+  for (const [type, name] of SEARCH_GROUPS) {
+    const g = groups[type];
     if (!g.length) continue;
-    const box = h('section', { class: 'search-group group' }, h('span', { class: 'label', text: `${name} · ${nf.format(g.length)}` }));
+    const box = h('section', { class: 'search-group group', 'data-group': type }, h('span', { class: 'label', text: `${name} · ${nf.format(g.length)}` }));
     const listEl = h('div');
     box.append(listEl);
     if (type === 'video') pagedList(listEl, g.map((d) => IDX.video.get(d.ref)), videoCard, { page: 12 });
     else pagedList(listEl, g, (d) => resolveRef({ type: type === 'audio' ? 'video' : type, ref: d.ref }).row(), { page: 10, gridClass: 'grid rows' });
     out.push(box);
+  }
+  // full-text groups: after the title results, filled in when the index shards have loaded
+  if (ftq.words.length) {
+    const tBox = h('section', { class: 'search-group group', 'data-group': 'ft-transcripts', 'aria-busy': 'true' }, h('span', { class: 'label', text: 'In transcripts · searching…' }));
+    const xBox = h('section', { class: 'search-group group', 'data-group': 'ft-texts', hidden: true }, h('span', { class: 'label', text: 'In articles and book extracts' }));
+    out.push(tBox, xBox);
+    SNIP.length = 0;
+    ftSearch(q).then((r) => ftPhrases(r.hits, r.phrases).then((hits) => ({ hits, r }))).then(({ hits, r }) => {
+      if (!tBox.isConnected) return;
+      const tr = hits.filter((x) => x.it.kind === 'transcript'); const tx = hits.filter((x) => x.it.kind !== 'transcript');
+      const fill = (box, list, name) => {
+        box.removeAttribute('aria-busy');
+        box.replaceChildren(h('span', { class: 'label', text: `${name} · ${nf.format(list.length)}` }));
+        if (!list.length) { box.append(h('div', { class: 'empty', text: 'No matches in the full text.' })); return; }
+        const el = h('div'); box.append(el);
+        pagedList(el, list, (x) => ftRow(x, q, r.words, r.phrases), { page: 50, gridClass: 'grid rows' });
+      };
+      fill(tBox, tr, 'In transcripts');
+      if (tx.length) { xBox.hidden = false; fill(xBox, tx, 'In articles and book extracts'); }
+      if (!total && !hits.length) tBox.replaceChildren(h('div', { class: 'empty', text: 'No results. Try fewer or different words.' }));
+    }).catch(() => { if (tBox.isConnected) tBox.replaceChildren(h('span', { class: 'label', text: 'In transcripts' }), h('div', { class: 'empty', text: 'The full-text index could not be loaded.' })); });
   }
   return frag(out);
 };
@@ -660,6 +822,13 @@ function route() {
   const params = new URLSearchParams(qs || '');
   scrollMem.set(lastRoute, window.scrollY);
   const main = $('#main');
+  eagerLeft = EAGER;
+  // everything but Home needs the library indexes: wait for them (they are already loading)
+  if (parts[0] !== 'home' && !D.ready) {
+    main.replaceChildren(h('p', { class: 'muted', text: 'Loading…' }));
+    ensureData().then(() => { if ((location.hash.replace(/^#\/?/, '') || 'home') === raw) route(); }, (e) => main.replaceChildren(h('div', { class: 'empty', text: 'The library could not be loaded: ' + e.message })));
+    return;
+  }
   let node; let nav = parts[0];
   try {
     switch (parts[0]) {
@@ -669,7 +838,7 @@ function route() {
       case 'video': node = view.video(parts[1]); { const v = IDX.video.get(parts[1]); nav = v && IDX.isAudioOnly(v) ? 'listen' : 'watch'; } break;
       case 'listen': node = view.listen(parts[1], params); break;
       case 'episode': node = view.episode(parts[1]); nav = 'listen'; break;
-      case 'read': node = parts[1] && IDX.readItem.has(parts[1]) ? view.reader(parts[1]) : view.read(parts[1], params); break;
+      case 'read': node = parts[1] && IDX.readItem.has(parts[1]) ? view.reader(parts[1], params) : view.read(parts[1], params); break;
       case 'search': node = view.search(params.get('q') || ''); nav = ''; break;
       case 'about': node = view.about(); nav = ''; break;
       default: node = notFound();
@@ -774,6 +943,48 @@ $('#theme-toggle')?.addEventListener('click', () => { const next = themeNow() ==
 darkMQ?.addEventListener?.('change', syncThemeToggle);
 syncThemeToggle();
 
+// ---------- performance self-check (tests/bench.mjs) ----------
+// Times the data work behind the UI (no rendering): filtering/sorting a Watch list, a global search, the full-text
+// search (first and warm query) and opening a transcript. Reads only; changes nothing.
+window.__kftPerf = {
+  async run() {
+    await ensureData(); buildSearch();
+    const T = (fn, n = 20) => { const ts = []; for (let i = 0; i < n; i++) { const t = performance.now(); fn(); ts.push(performance.now() - t); } ts.sort((a, b) => a - b); return Math.round(ts[Math.floor(n / 2)] * 1000) / 1000; };
+    const all = IDX.watch.full; const ex = IDX.watch.extracts;
+    const r = {};
+    r['data: watch filter "love" over full-length (ms)'] = T(() => filterHay(ordered(all, 'new', VIDEO_SORTS), 'love'));
+    r['data: watch filter "saanen 1979" over extracts (ms)'] = T(() => filterHay(ordered(ex, 'new', VIDEO_SORTS), 'saanen 1979'));
+    r['data: watch sort change, cached order (ms)'] = T(() => { ordered(ex, 'az', VIDEO_SORTS); ordered(ex, 'old', VIDEO_SORTS); });
+    r['data: transcripts sort, cached order (ms)'] = T(() => ordered(IDX.readKind('transcript'), 'new', READ_SORTS));
+    r['data: global search "fear" over ' + IDX.search.length + ' docs (ms)'] = T(() => searchTitles('fear'));
+    r['data: global search "fear of death" (ms)'] = T(() => searchTitles('fear of death'));
+    r['data: topics filter "love" (ms)'] = T(() => D.topics.topics.filter((t) => hasAll(t._n, toks('love'))));
+    FT.shards.clear(); FT.docs = null;
+    let t = performance.now(); let x = await ftSearch('conditioning'); r['full text: first query "conditioning" incl. loading its shard (ms)'] = Math.round(performance.now() - t); r['full text: "conditioning" hits'] = x.hits.length;
+    t = performance.now(); x = await ftSearch('conditioning'); r['full text: warm query "conditioning" (ms)'] = Math.round((performance.now() - t) * 100) / 100;
+    t = performance.now(); x = await ftSearch('fear death'); r['full text: two words "fear death", first (ms)'] = Math.round(performance.now() - t); r['full text: "fear death" hits'] = x.hits.length;
+    t = performance.now(); x = await ftSearch('fear death'); r['full text: two words, warm (ms)'] = Math.round((performance.now() - t) * 100) / 100;
+    const tr = IDX.readKind('transcript').slice().sort((a, b) => b.words - a.words);
+    // one long transcript: byte-range fetch (transport: here the local test server; in the app the app:// protocol) and
+    // gunzip + parse of that one text, timed separately
+    const fetches = [], decs = [], totals = [];
+    for (const it of tr.slice(10, 15)) {
+      const t0 = performance.now();
+      const res = await fetch(`data/read/bodies.pack?v=${D.ver}`, { headers: { Range: `bytes=${it.o}-${it.o + it.l - 1}` } });
+      const buf = await res.arrayBuffer(); const t1 = performance.now();
+      await gunzipJSON(buf); const t2 = performance.now();
+      fetches.push(t1 - t0); decs.push(t2 - t1); totals.push(t2 - t0);
+    }
+    const med = (a) => Math.round(a.sort((x, y) => x - y)[2] * 100) / 100;
+    r['data: open one long transcript: gunzip + parse (ms, median)'] = med(decs);
+    r['transport: byte-range fetch of one text from the test server (ms, median)'] = med(fetches);
+    r['open one long transcript, total in this browser (ms, median)'] = med(totals);
+    for (const it of tr.slice(0, 60)) await readBody(it);
+    r['text cache entries after opening 60 texts (LRU cap 25)'] = BODY.size;
+    return r;
+  },
+};
+
 // ---------- shared-computer session reset ----------
 // The Centre's Macs are shared: after a period with no input (default 20 minutes; config "idleMinutes"), and never while
 // audio or a video is playing, the app returns to Home and forgets this visitor's session: the open player, the search
@@ -818,17 +1029,20 @@ async function startIdle() {
 }
 
 // ---------- start ----------
+const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 200));
 async function start() {
-  try { await loadAll(); }
+  try { await loadBoot(); }
   catch (e) { $('#main').replaceChildren(h('div', { class: 'empty', text: 'The library could not be loaded: ' + e.message })); return; }
   updateStatus();
   window.addEventListener('hashchange', route);
   route();
   startIdle();
+  // the library indexes: right away when another page was opened (route() asked for them), otherwise when idle
+  idle(() => ensureData().then(() => idle(buildSearch)).catch(() => {}));
   if (bridge?.onDataUpdated) bridge.onDataUpdated(async (info) => {
     if (info?.state !== 'updated') { updateStatus(info); return; }
     const before = D.coverage.generatedAt;
-    try { await loadAll(); } catch { return; }
+    try { await loadBoot(); D.loading = loadAll(); await D.loading; IDX.search = null; FT.docs = null; FT.shards.clear(); } catch { return; }
     updateStatus(info);
     if (D.coverage.generatedAt !== before && !/^(video|episode|read\/)/.test(lastRoute)) route();
     if (info.added) toast(`Library updated from the live sources: ${info.added}.`);
