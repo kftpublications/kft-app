@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-14T20:14:38.743Z",
+  "generatedAt": "2026-12-15T23:57:25.957Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "2781495ae1",
@@ -13,9 +13,9 @@
       "n": 319
     },
     "videos/kft/index.json": {
-      "v": "153820ce83",
-      "bytes": 242680,
-      "n": 1166
+      "v": "13522b0c71",
+      "bytes": 242834,
+      "n": 1167
     },
     "videos/kft/playlists.json": {
       "v": "beacdc4dcd",
@@ -23,14 +23,14 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "5004510746",
-      "bytes": 43975,
-      "n": 68
+      "v": "ce9fab5318",
+      "bytes": 44158,
+      "n": 69
     },
     "videos/official/index.json": {
-      "v": "600da21b83",
-      "bytes": 487784,
-      "n": 2225
+      "v": "613b68f207",
+      "bytes": 488001,
+      "n": 2226
     },
     "videos/official/playlists.json": {
       "v": "87b0b3d58b",
@@ -38,9 +38,9 @@
       "n": 12
     },
     "videos/official/descriptions.json": {
-      "v": "de70c961da",
-      "bytes": 89964,
-      "n": 137
+      "v": "391d913882",
+      "bytes": 90506,
+      "n": 138
     },
     "videos/other/index.json": {
       "v": "b1b4246ede",
@@ -63,17 +63,17 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "7b6f03d247",
-      "bytes": 27209,
+      "v": "4cd650d6bb",
+      "bytes": 27237,
       "n": 134
     },
     "search.json": {
-      "v": "d5e6efadd6",
-      "bytes": 814528,
-      "n": 7410
+      "v": "1f4c345b17",
+      "bytes": 814758,
+      "n": 7412
     },
     "coverage.json": {
-      "v": "3da9140e57",
+      "v": "56190180df",
       "bytes": 953,
       "n": 3326
     }
@@ -81,9 +81,9 @@
   "counts": {
     "uoc": 307,
     "collection": 319,
-    "kft": 1166,
-    "kftShorts": 32,
-    "official": 2225,
+    "kft": 1167,
+    "kftShorts": 33,
+    "official": 2226,
     "other": 1,
     "archive": 3326,
     "archiveWithVideo": 3326,
@@ -376,6 +376,16 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "bR9pFlMvPbg",
+        "title": "Why compare yourself?",
+        "date": "2026-12-15",
+        "thumbnail": "https://i.ytimg.com/vi/bR9pFlMvPbg/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
+      {
         "id": "delNPpvP-Y4",
         "title": "Are you living a double life?",
         "date": "2026-12-14",
@@ -464,19 +474,19 @@
         "format": "extract",
         "short": false,
         "channel": "kft"
-      },
-      {
-        "id": "2tOBoLhGGmQ",
-        "title": "Control vs watching",
-        "date": "2026-12-05",
-        "thumbnail": "https://i.ytimg.com/vi/2tOBoLhGGmQ/mqdefault.jpg",
-        "kind": "short",
-        "format": "extract",
-        "short": true,
-        "channel": "kft"
       }
     ],
     "officialChannel": [
+      {
+        "id": "CAj7CXLiZgM",
+        "title": "J. Krishnamurti - Rishi Valley 1966 - School Talk (Students) 2 - On freedom and order",
+        "date": "2026-12-15",
+        "thumbnail": "https://i.ytimg.com/vi/CAj7CXLiZgM/mqdefault.jpg",
+        "kind": "full",
+        "format": "audio",
+        "short": false,
+        "channel": "official"
+      },
       {
         "id": "CE8EFOz8usU",
         "title": "Can our senses work harmoniously?",
@@ -564,16 +574,6 @@
         "thumbnail": "https://i.ytimg.com/vi/SNKwpHnW2GI/mqdefault.jpg",
         "kind": "extract",
         "format": "extract",
-        "short": false,
-        "channel": "official"
-      },
-      {
-        "id": "ocRWW0u_JWU",
-        "title": "J. Krishnamurti - Rome 1968 - Discussion - Why are we not aware of the danger of violence?",
-        "date": "2026-11-10",
-        "thumbnail": "https://i.ytimg.com/vi/ocRWW0u_JWU/mqdefault.jpg",
-        "kind": "full",
-        "format": "audio",
         "short": false,
         "channel": "official"
       }
