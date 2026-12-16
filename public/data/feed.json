@@ -1,11 +1,11 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-15T23:57:25.957Z",
+  "generatedAt": "2026-12-16T14:58:49.508Z",
   "files": {
     "podcasts/uoc.json": {
-      "v": "2781495ae1",
-      "bytes": 736022,
-      "n": 307
+      "v": "3be3375cb7",
+      "bytes": 738822,
+      "n": 308
     },
     "podcasts/collection.json": {
       "v": "26cf1c265c",
@@ -13,7 +13,7 @@
       "n": 319
     },
     "videos/kft/index.json": {
-      "v": "13522b0c71",
+      "v": "94932899d9",
       "bytes": 242834,
       "n": 1167
     },
@@ -23,7 +23,7 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "ce9fab5318",
+      "v": "1cb5ab70d7",
       "bytes": 44158,
       "n": 69
     },
@@ -63,23 +63,23 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "4cd650d6bb",
-      "bytes": 27237,
-      "n": 134
+      "v": "ad47f182fe",
+      "bytes": 27448,
+      "n": 135
     },
     "search.json": {
-      "v": "1f4c345b17",
-      "bytes": 814758,
-      "n": 7412
+      "v": "a1a81e3dcd",
+      "bytes": 815037,
+      "n": 7413
     },
     "coverage.json": {
-      "v": "56190180df",
+      "v": "351ba12c30",
       "bytes": 953,
       "n": 3326
     }
   },
   "counts": {
-    "uoc": 307,
+    "uoc": 308,
     "collection": 319,
     "kft": 1167,
     "kftShorts": 33,
@@ -87,13 +87,25 @@
     "other": 1,
     "archive": 3326,
     "archiveWithVideo": 3326,
-    "matches": 134
+    "matches": 135
   },
   "podcasts": {
     "urgencyOfChange": {
       "title": "Urgency of Change • The Krishnamurti Podcast",
       "image": "https://pbcdn1.podbean.com/imglogo/image-logo/5956680/Podcast-Cover-Art-2025-m.jpg",
       "episodes": [
+        {
+          "key": "u308",
+          "id": "krishnamurti.podbean.com/f86485e0-92f9-3ba5-b930-1593f57126a7",
+          "number": 308,
+          "title": "Krishnamurti on The Unknown",
+          "date": "2026-12-16T05:30:00.000Z",
+          "durationSec": 4875,
+          "audioUrl": "https://mcdn.podbean.com/mf/web/xpsmjg6uvgw3xuxh/308_Urgency_of_Change6qk9w.mp3",
+          "link": "https://krishnamurti.podbean.com/e/krishnamurti-on-the-unknown/",
+          "description": "‘Without feeling one’s way into the unknown, the mind becomes a slave to time and space.’\n\nThis episode on The Unknown has five sections.\n\nThe first extract (2:28) is from Krishnamurti’s third talk in Ojai 1949, and is titled: The Urge for the Unknown.\n\nThe second extract…",
+          "theme": "The Unknown"
+        },
         {
           "key": "u307",
           "id": "krishnamurti.podbean.com/a9c66d98-a473-3874-aeeb-c1e7cf218e2a",
@@ -201,18 +213,6 @@
           "link": "https://krishnamurti.podbean.com/e/krishnamurtj-on-detachment/",
           "description": "‘In the process of attachment, there is pain. To avoid that pain, we try to cultivate detachment. And so we keep up this circle, which is always painful.’\n\nThis episode on Detachment has three sections.\n\nThe first extract (2:42) is from Krishnamurti’s fifth talk in Saanen 1982,…",
           "theme": "Detachment"
-        },
-        {
-          "key": "u298",
-          "id": "krishnamurti.podbean.com/c2e1599b-9867-341e-9495-5c2adee6dfcb",
-          "number": 298,
-          "title": "Krishnamurti on Children",
-          "date": "2026-07-15T04:30:00.000Z",
-          "durationSec": 4302,
-          "audioUrl": "https://mcdn.podbean.com/mf/web/87x95urri23xyabd/298_Urgency_of_Change88ek9.mp3",
-          "link": "https://krishnamurti.podbean.com/e/krishnamurti-on-children/",
-          "description": "‘If you’re concerned about your own children, what is your responsibility? Amusement? Entertainment? Pleasure? That seems to be the road that everyone is following.’\n\nThis episode on Children has four sections.\n\nThe first extract (2:45) is from Krishnamurti’s second discussion…",
-          "theme": "Children"
         }
       ]
     },
@@ -376,6 +376,16 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "q6MFFszDNxM",
+        "title": "Urgency of Change - The Krishnamurti Podcast - Ep. 308 - Krishnamurti on The Unknown",
+        "date": "2026-12-16",
+        "thumbnail": "https://i.ytimg.com/vi/q6MFFszDNxM/mqdefault.jpg",
+        "kind": "extract",
+        "format": "extract",
+        "short": false,
+        "channel": "kft"
+      },
+      {
         "id": "bR9pFlMvPbg",
         "title": "Why compare yourself?",
         "date": "2026-12-15",
@@ -463,16 +473,6 @@
         "kind": "short",
         "format": "extract",
         "short": true,
-        "channel": "kft"
-      },
-      {
-        "id": "8U2LKHM4UIY",
-        "title": "Chastity is essential",
-        "date": "2026-12-06",
-        "thumbnail": "https://i.ytimg.com/vi/8U2LKHM4UIY/mqdefault.jpg",
-        "kind": "extract",
-        "format": "extract",
-        "short": false,
         "channel": "kft"
       }
     ],
