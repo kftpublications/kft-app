@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-16T14:58:49.508Z",
+  "generatedAt": "2026-12-17T10:42:18.603Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "3be3375cb7",
@@ -13,19 +13,19 @@
       "n": 319
     },
     "videos/kft/index.json": {
-      "v": "94932899d9",
-      "bytes": 242834,
-      "n": 1167
+      "v": "aba671591c",
+      "bytes": 243019,
+      "n": 1168
     },
     "videos/kft/playlists.json": {
-      "v": "beacdc4dcd",
+      "v": "6771471035",
       "bytes": 617,
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "1cb5ab70d7",
-      "bytes": 44158,
-      "n": 69
+      "v": "af17be977e",
+      "bytes": 44317,
+      "n": 70
     },
     "videos/official/index.json": {
       "v": "613b68f207",
@@ -63,17 +63,17 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "ad47f182fe",
-      "bytes": 27448,
+      "v": "65e8711b1c",
+      "bytes": 27476,
       "n": 135
     },
     "search.json": {
-      "v": "a1a81e3dcd",
-      "bytes": 815037,
-      "n": 7413
+      "v": "5ed3816e01",
+      "bytes": 815142,
+      "n": 7414
     },
     "coverage.json": {
-      "v": "351ba12c30",
+      "v": "9459d3f9f2",
       "bytes": 953,
       "n": 3326
     }
@@ -81,8 +81,8 @@
   "counts": {
     "uoc": 308,
     "collection": 319,
-    "kft": 1167,
-    "kftShorts": 33,
+    "kft": 1168,
+    "kftShorts": 34,
     "official": 2226,
     "other": 1,
     "archive": 3326,
@@ -376,6 +376,16 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "StobquA4Wyc",
+        "title": "What is the relationship between thought and desire?",
+        "date": "2026-12-16",
+        "thumbnail": "https://i.ytimg.com/vi/StobquA4Wyc/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
+      {
         "id": "q6MFFszDNxM",
         "title": "Urgency of Change - The Krishnamurti Podcast - Ep. 308 - Krishnamurti on The Unknown",
         "date": "2026-12-16",
@@ -460,16 +470,6 @@
         "title": "You are the past",
         "date": "2026-12-08",
         "thumbnail": "https://i.ytimg.com/vi/woFQf8K26VI/mqdefault.jpg",
-        "kind": "short",
-        "format": "extract",
-        "short": true,
-        "channel": "kft"
-      },
-      {
-        "id": "qiVcg2tA6SY",
-        "title": "All humans suffer",
-        "date": "2026-12-07",
-        "thumbnail": "https://i.ytimg.com/vi/qiVcg2tA6SY/mqdefault.jpg",
         "kind": "short",
         "format": "extract",
         "short": true,
