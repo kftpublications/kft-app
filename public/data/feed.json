@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-17T10:42:18.603Z",
+  "generatedAt": "2026-12-18T10:12:20.376Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "3be3375cb7",
@@ -13,9 +13,9 @@
       "n": 319
     },
     "videos/kft/index.json": {
-      "v": "aba671591c",
-      "bytes": 243019,
-      "n": 1168
+      "v": "5943b9f4aa",
+      "bytes": 243359,
+      "n": 1170
     },
     "videos/kft/playlists.json": {
       "v": "6771471035",
@@ -23,9 +23,9 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "af17be977e",
-      "bytes": 44317,
-      "n": 70
+      "v": "2c501f346b",
+      "bytes": 44598,
+      "n": 72
     },
     "videos/official/index.json": {
       "v": "613b68f207",
@@ -63,17 +63,17 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "65e8711b1c",
-      "bytes": 27476,
+      "v": "777397600d",
+      "bytes": 27532,
       "n": 135
     },
     "search.json": {
-      "v": "5ed3816e01",
-      "bytes": 815142,
-      "n": 7414
+      "v": "ac920e8ddc",
+      "bytes": 815322,
+      "n": 7416
     },
     "coverage.json": {
-      "v": "9459d3f9f2",
+      "v": "b1c92e0c05",
       "bytes": 953,
       "n": 3326
     }
@@ -81,8 +81,8 @@
   "counts": {
     "uoc": 308,
     "collection": 319,
-    "kft": 1168,
-    "kftShorts": 34,
+    "kft": 1170,
+    "kftShorts": 35,
     "official": 2226,
     "other": 1,
     "archive": 3326,
@@ -376,6 +376,26 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "eGg3-bRemaY",
+        "title": "The computer will take over the world",
+        "date": "2026-12-18",
+        "thumbnail": "https://i.ytimg.com/vi/eGg3-bRemaY/mqdefault.jpg",
+        "kind": "extract",
+        "format": "extract",
+        "short": false,
+        "channel": "kft"
+      },
+      {
+        "id": "fFVOJnivhf4",
+        "title": "Pleasure is the movement of thought",
+        "date": "2026-12-17",
+        "thumbnail": "https://i.ytimg.com/vi/fFVOJnivhf4/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
+      {
         "id": "StobquA4Wyc",
         "title": "What is the relationship between thought and desire?",
         "date": "2026-12-16",
@@ -450,26 +470,6 @@
         "title": "Is there an action not born of desire?",
         "date": "2026-12-10",
         "thumbnail": "https://i.ytimg.com/vi/C6PobSF1Co0/mqdefault.jpg",
-        "kind": "short",
-        "format": "extract",
-        "short": true,
-        "channel": "kft"
-      },
-      {
-        "id": "NWUZHWvMaTg",
-        "title": "A different kind of discipline",
-        "date": "2026-12-09",
-        "thumbnail": "https://i.ytimg.com/vi/NWUZHWvMaTg/mqdefault.jpg",
-        "kind": "short",
-        "format": "extract",
-        "short": true,
-        "channel": "kft"
-      },
-      {
-        "id": "woFQf8K26VI",
-        "title": "You are the past",
-        "date": "2026-12-08",
-        "thumbnail": "https://i.ytimg.com/vi/woFQf8K26VI/mqdefault.jpg",
         "kind": "short",
         "format": "extract",
         "short": true,
