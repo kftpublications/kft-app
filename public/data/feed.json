@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-18T10:12:20.376Z",
+  "generatedAt": "2026-12-19T09:45:25.014Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "3be3375cb7",
@@ -8,14 +8,14 @@
       "n": 308
     },
     "podcasts/collection.json": {
-      "v": "26cf1c265c",
-      "bytes": 962478,
-      "n": 319
+      "v": "213ac24792",
+      "bytes": 965632,
+      "n": 320
     },
     "videos/kft/index.json": {
-      "v": "5943b9f4aa",
-      "bytes": 243359,
-      "n": 1170
+      "v": "3fb779a080",
+      "bytes": 243550,
+      "n": 1171
     },
     "videos/kft/playlists.json": {
       "v": "6771471035",
@@ -23,14 +23,14 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "2c501f346b",
-      "bytes": 44598,
-      "n": 72
+      "v": "fd3116f233",
+      "bytes": 45501,
+      "n": 73
     },
     "videos/official/index.json": {
-      "v": "613b68f207",
-      "bytes": 488001,
-      "n": 2226
+      "v": "0ddac4a451",
+      "bytes": 488166,
+      "n": 2227
     },
     "videos/official/playlists.json": {
       "v": "87b0b3d58b",
@@ -38,9 +38,9 @@
       "n": 12
     },
     "videos/official/descriptions.json": {
-      "v": "391d913882",
-      "bytes": 90506,
-      "n": 138
+      "v": "dc66788bfa",
+      "bytes": 90669,
+      "n": 139
     },
     "videos/other/index.json": {
       "v": "b1b4246ede",
@@ -63,27 +63,27 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "777397600d",
-      "bytes": 27532,
+      "v": "991b3bf9b2",
+      "bytes": 27560,
       "n": 135
     },
     "search.json": {
-      "v": "ac920e8ddc",
-      "bytes": 815322,
-      "n": 7416
+      "v": "a1ef9f39a7",
+      "bytes": 815778,
+      "n": 7420
     },
     "coverage.json": {
-      "v": "b1c92e0c05",
+      "v": "4f1f7cc31c",
       "bytes": 953,
       "n": 3326
     }
   },
   "counts": {
     "uoc": 308,
-    "collection": 319,
-    "kft": 1170,
+    "collection": 320,
+    "kft": 1171,
     "kftShorts": 35,
-    "official": 2226,
+    "official": 2227,
     "other": 1,
     "archive": 3326,
     "archiveWithVideo": 3326,
@@ -221,6 +221,21 @@
       "image": "https://pbcdn1.podbean.com/imglogo/image-logo/22322522/The_Krishnamurti_Collection_-_Smallbqqkw.jpg",
       "episodes": [
         {
+          "key": "c320",
+          "id": "krishnamurticollection.podbean.com/686de4e7-66dc-35d3-98ef-14504f696dc5",
+          "number": 320,
+          "title": "320 • New York 1983 (1/1) • Conversation with David Shainberg: Memory, Thought and the Illusion of Continuity",
+          "date": "2026-12-19T06:00:00.000Z",
+          "durationSec": 3613,
+          "audioUrl": "https://mcdn.podbean.com/mf/web/c258wcru3zky33q7/0320_6UOC_01_NY83CDS_-_New_York_1983_-_Dialogue_-_Memory_thought_and_the_illusion_of_continuity8etpr.mp3",
+          "link": "https://krishnamurticollection.podbean.com/e/320-%e2%80%a2-new-york-1983-11-%e2%80%a2-conversation-with-david-shainberg-memory-thought-and-the-illusion-of-continuity/",
+          "description": "Krishnamurti: Conversation with David Shainberg\n\nNew York 1983\n\n1/1: Memory, Thought and the Illusion of Continuity\n\nQ: Why is it that illusion and what thought creates have such power and immediacy? What can a person do for another person who is caught up in their illusions?…",
+          "series": "New York 1983",
+          "seriesId": "new-york-1983-320",
+          "part": 1,
+          "parts": 1
+        },
+        {
           "key": "c319",
           "id": "krishnamurticollection.podbean.com/556a2f18-a64f-3b7a-b5ae-b287c033a14f",
           "number": 319,
@@ -354,27 +369,22 @@
           "seriesId": "madras-1976-307",
           "part": 5,
           "parts": 8
-        },
-        {
-          "key": "c310",
-          "id": "krishnamurticollection.podbean.com/e830eabe-1775-3be0-aab6-e956b03c7aa0",
-          "number": 310,
-          "title": "310 • Madras 1976 (4/8) • Discussion 2: Giving All Your Energy to Understand Fear",
-          "date": "2026-11-28T06:04:00.000Z",
-          "durationSec": 5626,
-          "audioUrl": "https://mcdn.podbean.com/mf/web/uijcntfucsce4h2u/0310_4KC2_04_MA76D2_-_Madras_Chennai_1976_-_Public_Discussion_2_-_Giving_all_your_energy_to_understand_fearao1xc.mp3",
-          "link": "https://krishnamurticollection.podbean.com/e/310-%e2%80%a2-madras-1976-48-%e2%80%a2-discussion-2-giving-all-your-energy-to-understand-fear/",
-          "description": "Krishnamurti: Truth Comes When There Is Total Order\n\nMadras 1976, Discussions\n\n4/8: Giving All Your Energy to Understand Fear\n\nWhen one has fear, one cannot love, be kind or generous; one is psychologically shrunken.\n\nDo you know what fear is or do you imagine what fear is?\n\nIs…",
-          "series": "Madras 1976",
-          "seriesId": "madras-1976-307",
-          "part": 4,
-          "parts": 8
         }
       ]
     }
   },
   "videos": {
     "kftChannel": [
+      {
+        "id": "gQzQJnn_0Ts",
+        "title": "Audiobook | Begin Near To Go Far: Journeys Through the Teachings of J. Krishnamurti",
+        "date": "2026-12-19",
+        "thumbnail": "https://i.ytimg.com/vi/gQzQJnn_0Ts/mqdefault.jpg",
+        "kind": "extract",
+        "format": "extract",
+        "short": false,
+        "channel": "kft"
+      },
       {
         "id": "eGg3-bRemaY",
         "title": "The computer will take over the world",
@@ -464,19 +474,19 @@
         "format": "extract",
         "short": false,
         "channel": "kft"
-      },
-      {
-        "id": "C6PobSF1Co0",
-        "title": "Is there an action not born of desire?",
-        "date": "2026-12-10",
-        "thumbnail": "https://i.ytimg.com/vi/C6PobSF1Co0/mqdefault.jpg",
-        "kind": "short",
-        "format": "extract",
-        "short": true,
-        "channel": "kft"
       }
     ],
     "officialChannel": [
+      {
+        "id": "ZqarmL_4soA",
+        "title": "Constant activity of the brain",
+        "date": "2026-12-19",
+        "thumbnail": "https://i.ytimg.com/vi/ZqarmL_4soA/mqdefault.jpg",
+        "kind": "extract",
+        "format": "extract",
+        "short": false,
+        "channel": "official"
+      },
       {
         "id": "CAj7CXLiZgM",
         "title": "J. Krishnamurti - Rishi Valley 1966 - School Talk (Students) 2 - On freedom and order",
@@ -564,16 +574,6 @@
         "thumbnail": "https://i.ytimg.com/vi/jN1D2uXDyEo/mqdefault.jpg",
         "kind": "full",
         "format": "audio",
-        "short": false,
-        "channel": "official"
-      },
-      {
-        "id": "SNKwpHnW2GI",
-        "title": "Knowledge creates fragmentation",
-        "date": "2026-11-14",
-        "thumbnail": "https://i.ytimg.com/vi/SNKwpHnW2GI/mqdefault.jpg",
-        "kind": "extract",
-        "format": "extract",
         "short": false,
         "channel": "official"
       }
