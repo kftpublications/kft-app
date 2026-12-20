@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-19T09:45:25.014Z",
+  "generatedAt": "2026-12-20T09:50:24.572Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "3be3375cb7",
@@ -13,9 +13,9 @@
       "n": 320
     },
     "videos/kft/index.json": {
-      "v": "3fb779a080",
-      "bytes": 243550,
-      "n": 1171
+      "v": "be132e4ef7",
+      "bytes": 243861,
+      "n": 1173
     },
     "videos/kft/playlists.json": {
       "v": "6771471035",
@@ -23,9 +23,9 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "fd3116f233",
-      "bytes": 45501,
-      "n": 73
+      "v": "f6892fdb84",
+      "bytes": 45822,
+      "n": 75
     },
     "videos/official/index.json": {
       "v": "0ddac4a451",
@@ -63,17 +63,17 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "991b3bf9b2",
-      "bytes": 27560,
+      "v": "40ac0edb9b",
+      "bytes": 27616,
       "n": 135
     },
     "search.json": {
-      "v": "a1ef9f39a7",
-      "bytes": 815778,
-      "n": 7420
+      "v": "b6c297157b",
+      "bytes": 815929,
+      "n": 7422
     },
     "coverage.json": {
-      "v": "4f1f7cc31c",
+      "v": "f433c4130f",
       "bytes": 953,
       "n": 3326
     }
@@ -81,8 +81,8 @@
   "counts": {
     "uoc": 308,
     "collection": 320,
-    "kft": 1171,
-    "kftShorts": 35,
+    "kft": 1173,
+    "kftShorts": 36,
     "official": 2227,
     "other": 1,
     "archive": 3326,
@@ -376,6 +376,26 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "5bIp2qY2TUQ",
+        "title": "One has to live an orderly life",
+        "date": "2026-12-20",
+        "thumbnail": "https://i.ytimg.com/vi/5bIp2qY2TUQ/mqdefault.jpg",
+        "kind": "extract",
+        "format": "extract",
+        "short": false,
+        "channel": "kft"
+      },
+      {
+        "id": "0QsczHmndkc",
+        "title": "Ending greed",
+        "date": "2026-12-19",
+        "thumbnail": "https://i.ytimg.com/vi/0QsczHmndkc/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
+      {
         "id": "gQzQJnn_0Ts",
         "title": "Audiobook | Begin Near To Go Far: Journeys Through the Teachings of J. Krishnamurti",
         "date": "2026-12-19",
@@ -450,26 +470,6 @@
         "title": "Gurus are encouraging degeneracy",
         "date": "2026-12-13",
         "thumbnail": "https://i.ytimg.com/vi/clDh11UyHgM/mqdefault.jpg",
-        "kind": "extract",
-        "format": "extract",
-        "short": false,
-        "channel": "kft"
-      },
-      {
-        "id": "v67VuuTNAdU",
-        "title": "Is there security in belief?",
-        "date": "2026-12-12",
-        "thumbnail": "https://i.ytimg.com/vi/v67VuuTNAdU/mqdefault.jpg",
-        "kind": "short",
-        "format": "extract",
-        "short": true,
-        "channel": "kft"
-      },
-      {
-        "id": "Md3xVvxqjpY",
-        "title": "We have two choices remaining",
-        "date": "2026-12-11",
-        "thumbnail": "https://i.ytimg.com/vi/Md3xVvxqjpY/mqdefault.jpg",
         "kind": "extract",
         "format": "extract",
         "short": false,
