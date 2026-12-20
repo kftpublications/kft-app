@@ -1032,11 +1032,13 @@ async function startIdle() {
 const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 200));
 async function start() {
   try { await loadBoot(); }
-  catch (e) { $('#main').replaceChildren(h('div', { class: 'empty', text: 'The library could not be loaded: ' + e.message })); return; }
+  catch (e) { $('#main').replaceChildren(h('div', { class: 'empty', text: 'The library could not be loaded: ' + e.message })); try { bridge?.ready?.(); } catch {} return; }
   updateStatus();
   window.addEventListener('hashchange', route);
   route();
   window.__homeAt = performance.now(); // for tests/bench.mjs: what was fetched before the first page was drawn
+  // tell the main process the first page is on screen (two frames later, so it has really been painted)
+  if (bridge?.ready) requestAnimationFrame(() => requestAnimationFrame(() => { try { bridge.ready(); } catch {} }));
   startIdle();
   // the library indexes: right away when another page was opened (route() asked for them), otherwise when idle
   idle(() => ensureData().then(() => idle(buildSearch)).catch(() => {}));

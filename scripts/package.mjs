@@ -56,7 +56,7 @@ for (const t of pkg.kft.targets) {
     // no asar: the app files stay plain files in Resources/app, so the main process reads them (including byte ranges of
     // read/bodies.pack) with ordinary fs calls and never depends on Electron 11's asar fs patches
     asar: false, prune: false, overwrite: true, derefSymlinks: true,
-    ...(mac ? { extendInfo: { LSMinimumSystemVersion: t.minSystem, NSHumanReadableCopyright: 'Krishnamurti Foundation Trust' } } : {}),
+    ...(mac ? { extendInfo: { LSMinimumSystemVersion: t.minSystem, NSHumanReadableCopyright: 'Krishnamurti Foundation Trust', NSQuitAlwaysKeepsWindows: false } } : {}),
   });
   const zip = join(out, `Krishnamurti-Foundation-${pkg.version}-${id}.zip`);
   await rm(zip, { force: true });

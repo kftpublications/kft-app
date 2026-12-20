@@ -34,7 +34,7 @@ let allowQuit = !KIOSK; // set by the staff exit shortcut or a system shutdown
 const ELECTRON_MAJOR = Number(String(process.versions.electron || '0').split('.')[0]);
 if (IS_MAC && ELECTRON_MAJOR <= 11 && CONFIG.hardwareAcceleration !== true) app.disableHardwareAcceleration();
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
 
 // ---------- app://kft/ ----------
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.gz': 'application/octet-stream', '.pack': 'application/octet-stream', '.txt': 'text/plain' };
@@ -91,15 +91,58 @@ function registerProtocol() {
   protocol.registerBufferProtocol('app', (req, cb) => { handleApp(req).then(cb, () => cb(respond(500, 'text/plain', Buffer.from('error')))); });
 }
 
+// ---------- startup log ----------
+// One line per lifecycle event in <userData>/startup.log, kept under ~50 KB (trimmed to the newest half when full).
+// Nothing personal is written: event names, window state and error text only.
+const LOG = join(USER, 'startup.log');
+const LOG_MAX = 50 * 1024;
+let logBytes = -1;
+function slog(ev, extra) {
+  try {
+    if (logBytes < 0) { fs.mkdirSync(USER, { recursive: true }); try { logBytes = fs.statSync(LOG).size; } catch (e) { logBytes = 0; } }
+    if (logBytes > LOG_MAX) {
+      const keep = fs.readFileSync(LOG, 'utf8').slice(-Math.floor(LOG_MAX / 2));
+      const tail = keep.slice(keep.indexOf('\n') + 1);
+      fs.writeFileSync(LOG, tail); logBytes = Buffer.byteLength(tail);
+    }
+    const line = new Date().toISOString() + ' [' + process.pid + '] ' + ev + (extra !== undefined && extra !== '' ? ' ' + String(extra).replace(/\s+/g, ' ').slice(0, 300) : '') + '\n';
+    fs.appendFileSync(LOG, line); logBytes += Buffer.byteLength(line);
+  } catch (e) {}
+}
+
+// macOS Saved Application State can bring back a window in a broken full-screen Space on the next launch.
+// The bundle also sets NSQuitAlwaysKeepsWindows=false; this removes any state an earlier build left behind.
+function clearSavedState() {
+  if (!IS_MAC) return;
+  try {
+    const p = join(app.getPath('home'), 'Library', 'Saved Application State', APP_ID + '.savedState');
+    if (!fs.existsSync(p)) return;
+    if (fs.rmSync) fs.rmSync(p, { recursive: true, force: true }); else fs.rmdirSync(p, { recursive: true });
+    slog('saved-state-cleared');
+  } catch (e) { slog('saved-state-clear-failed', e && e.message); }
+}
+
 // ---------- window ----------
 let win = null;
+const primaryBounds = () => screen.getPrimaryDisplay().bounds;
+const alive = (w) => !!w && !w.isDestroyed();
+function focusApp(w) {
+  try { if (IS_MAC && typeof app.focus === 'function') app.focus({ steal: true }); } catch (e) {}
+  try { if (alive(w)) w.focus(); } catch (e) {}
+}
+const winState = (w) => alive(w) ? 'visible=' + w.isVisible() + ' focused=' + w.isFocused() + ' fullscreen=' + w.isFullScreen() + ' kiosk=' + w.isKiosk() : 'destroyed';
+
 // Centre kiosk: visitors cannot quit, close, hide or minimise the app. Staff leave with the escape shortcut
 // (Cmd+Option+Shift+E on a Mac, Ctrl+Alt+Shift+E on Linux); a system shutdown/restart is always allowed.
 // On macOS a window created with closable:false cancels app.quit() (NativeWindowMac::Close refuses it), so the
 // staff exit first makes the window closable and leaves kiosk, then quits; app.exit() is the fallback if anything still holds.
 function staffQuit() {
+  if (allowQuit && staffQuit.done) return;
+  staffQuit.done = true;
   allowQuit = true;
-  try { if (win && !win.isDestroyed()) { win.setClosable(true); win.setKiosk(false); } } catch (e) {}
+  slog('staff-exit');
+  try { globalShortcut.unregisterAll(); } catch (e) {}
+  try { if (alive(win)) { win.setClosable(true); if (win.isKiosk()) win.setKiosk(false); } } catch (e) {}
   app.quit();
   setTimeout(() => app.exit(0), 1500);
 }
@@ -108,17 +151,21 @@ const STAFF_KEYS = IS_MAC ? ['Command+Alt+Shift+E', 'Command+Alt+Shift+Q'] : ['C
 // E is the documented key. Q is kept only as a fallback: Cmd+Option+Shift+Q is macOS's own "Log Out" shortcut,
 // which the kiosk's presentation options swallow on most Macs before the app sees it.
 const isStaffQuit = (i) => i.type === 'keyDown' && i.shift && i.alt && (IS_MAC ? i.meta : i.control) && (i.code === 'KeyE' || i.code === 'KeyQ');
-// shortcuts that would leave, hide, reload or inspect the app (blocked in kiosk mode)
+// shortcuts that would leave, hide, reload or inspect the app (blocked in kiosk mode). Letters are checked on the
+// typed key and, with Option/Alt held on a Mac, also on the physical key (Option turns 'i' into '^', 'f' into 'ƒ', …).
 function isBlockedKey(i) {
   if (i.type !== 'keyDown') return false;
-  const k = String(i.key).toLowerCase();
+  const keys = [String(i.key).toLowerCase()];
+  const m = /^Key([A-Z])$/.exec(String(i.code || ''));
+  if (m && IS_MAC && i.alt) keys.push(m[1].toLowerCase());
+  const any = (list) => keys.some((k) => list.indexOf(k) >= 0);
   const mod = IS_MAC ? i.meta : i.control;
-  if (k === 'f11' || k === 'f12' || k === 'f5') return true;
-  if (mod && ['q', 'w', 'h', 'm', 'r', 'n', 't', 'o', 'p', 's', 'u', ','].indexOf(k) >= 0) return true;
-  if (mod && i.alt && ['i', 'j', 'c', 'f', 'h', 'm'].indexOf(k) >= 0) return true; // DevTools, hide others, full screen
-  if (mod && i.shift && ['i', 'j', 'c', 'r', 'delete', 'backspace'].indexOf(k) >= 0) return true;
-  if (IS_MAC && i.meta && i.control && k === 'f') return true; // leave full screen
-  if (!IS_MAC && i.alt && (k === 'f4' || k === 'home')) return true;
+  if (any(['f11', 'f12', 'f5'])) return true;
+  if (mod && any(['q', 'w', 'h', 'm', 'r', 'n', 't', 'o', 'p', 's', 'u', ','])) return true;
+  if (mod && i.alt && any(['i', 'j', 'c', 'f', 'h', 'm', 'q', 'w', 'escape'])) return true; // DevTools, hide others, full screen, force quit
+  if (mod && i.shift && any(['i', 'j', 'c', 'r', 'delete', 'backspace'])) return true;
+  if (IS_MAC && i.meta && i.control && any(['f', 'q'])) return true; // leave full screen, lock screen
+  if (!IS_MAC && i.alt && any(['f4', 'home'])) return true;
   return false;
 }
 // No other windows, no navigation away from app://kft/, frames only for the youtube-nocookie embed.
@@ -133,43 +180,151 @@ function lockNavigation(wc) {
   wc.on('will-attach-webview', (e) => e.preventDefault());
   if (KIOSK) wc.on('context-menu', (e) => e.preventDefault());
 }
+
+// ---- crash / hang recovery (kiosk): reload the page, or recreate the window, with a capped back-off ----
+const RECOVER_DELAYS = [1000, 3000, 10000, 30000, 60000];
+let recoverTimes = [];
+let recoverTimer = null;
+let lastRecoverAt = 0;
+function recover(reason, recreate) {
+  slog('recover-request', reason + (recreate ? ' (recreate)' : ''));
+  if (!KIOSK || allowQuit) return;
+  const now = Date.now();
+  if (now - lastRecoverAt < 1500) return; // one crash often raises two events (gpu-process-crashed + child-process-gone)
+  lastRecoverAt = now;
+  recoverTimes = recoverTimes.filter((t) => now - t < 10 * 60000);
+  if (recoverTimes.length >= 6) {
+    // six recoveries in ten minutes: stop the loop, try once more in five minutes
+    slog('recover-capped', reason);
+    clearTimeout(recoverTimer);
+    recoverTimer = setTimeout(() => { recoverTimes = []; recover('capped-retry: ' + reason, true); }, 5 * 60000);
+    return;
+  }
+  const delay = RECOVER_DELAYS[Math.min(recoverTimes.length, RECOVER_DELAYS.length - 1)];
+  recoverTimes.push(now);
+  clearTimeout(recoverTimer);
+  recoverTimer = setTimeout(() => {
+    if (allowQuit) return;
+    const crashed = alive(win) && typeof win.webContents.isCrashed === 'function' && win.webContents.isCrashed();
+    if (recreate || !alive(win)) { slog('recover', 'recreate window: ' + reason); recreateWindow(); }
+    else { slog('recover', (crashed ? 'reload crashed page: ' : 'reload: ') + reason); win.webContents.reload(); }
+  }, delay);
+}
+function recreateWindow() {
+  const old = win;
+  win = null;
+  createWindow();
+  if (alive(old)) { old._kftReplaced = true; try { old.destroy(); } catch (e) {} }
+}
+
+// ---- show, then kiosk, then check ----
+// Electron 11 on macOS: a window created hidden with kiosk/fullscreen set, or with fullscreen:false (which also sets
+// fullscreenable=false in native_window.cc and breaks setKiosk), can come up as a black full-screen Space. So the window
+// is created normal-sized at the display bounds with fullscreenable:true and no kiosk/fullscreen option, shown when the
+// page has painted (kft:ready from the renderer, ready-to-show, or a 6 s fallback), activated, and only then put into
+// kiosk. A watchdog checks that the Space transition really happened (Electron 11.5 has no "failed to enter full
+// screen" event) and recovers once; if that fails too the app stays a focused full-bounds window, never a black screen.
+const READY_FALLBACK_MS = 6000;
+const KIOSK_SETTLE_MS = 350;
+const WATCHDOG_MS = 2500;
+function enterKiosk(w, attempt) {
+  if (!alive(w) || allowQuit || w._kftReplaced) return;
+  w._kftKioskSettling = true;
+  slog('setKiosk', 'true attempt=' + attempt);
+  try { w.setKiosk(true); } catch (e) { slog('setKiosk-error', e && e.message); }
+  clearTimeout(w._kftWatchdog);
+  w._kftWatchdog = setTimeout(() => kioskWatchdog(w, attempt), WATCHDOG_MS);
+}
+function kioskWatchdog(w, attempt) {
+  if (!alive(w) || allowQuit || w._kftReplaced) return;
+  const ok = w.isVisible() && w.isFullScreen();
+  slog('watchdog', 'attempt=' + attempt + ' ' + winState(w) + (ok ? ' ok' : ' FAILED'));
+  if (ok) { w._kftKioskSettling = false; if (!w.isFocused()) focusApp(w); return; }
+  w._kftKioskSettling = true; // leave-full-screen from the recovery below must not re-enter kiosk on its own
+  try { if (w.isKiosk()) w.setKiosk(false); } catch (e) {}
+  setTimeout(() => {
+    if (!alive(w) || allowQuit || w._kftReplaced) return;
+    try { w.setBounds(primaryBounds()); } catch (e) {}
+    w.show(); focusApp(w);
+    if (attempt < 1) { slog('watchdog-retry'); setTimeout(() => enterKiosk(w, attempt + 1), 150); }
+    else { w._kftKioskFallback = true; slog('watchdog-fallback', 'kept a focused full-bounds window ' + winState(w)); }
+  }, 300);
+}
+
+let readyHandler = null; // kft:ready from the current window's renderer
 function createWindow() {
-  const bounds = KIOSK ? screen.getPrimaryDisplay().bounds : null;
-  win = new BrowserWindow({
-    ...(bounds ? { x: bounds.x, y: bounds.y } : {}), width: bounds ? bounds.width : 1440, height: bounds ? bounds.height : 900, minWidth: 1024, minHeight: 680, title: 'Krishnamurti Foundation', backgroundColor: '#ffffff', show: false,
-    // never create a hidden window already in kiosk/full screen (intermittent black screen); kiosk is entered after show()
-    kiosk: false, fullscreen: false, autoHideMenuBar: KIOSK, closable: !KIOSK, minimizable: !KIOSK,
-    webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, enableRemoteModule: false, webSecurity: true, spellcheck: false, devTools: !KIOSK },
+  const bounds = KIOSK ? primaryBounds() : null;
+  // NB: no kiosk, fullscreen (true OR false) here; see above.
+  const w = new BrowserWindow({
+    ...(bounds ? { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height } : { width: 1440, height: 900 }),
+    minWidth: 1024, minHeight: 680, title: 'Krishnamurti Foundation', backgroundColor: '#ffffff',
+    show: false, fullscreenable: true, autoHideMenuBar: KIOSK, closable: !KIOSK, minimizable: !KIOSK,
+    webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, enableRemoteModule: false, webSecurity: true, spellcheck: false, devTools: !KIOSK, backgroundThrottling: false },
   });
-  // Show the window when the page is ready, and in any case after a few seconds or if the page fails to load,
-  // so a slow or failed load can never leave the app running with no visible window.
-  const reveal = () => {
-    if (!win || win.isDestroyed() || win.isVisible()) return;
-    win.show();
-    if (KIOSK) setTimeout(() => { if (win && !win.isDestroyed() && !win.isKiosk()) win.setKiosk(true); }, 100);
+  win = w;
+  slog('window-created', bounds ? 'kiosk bounds=' + bounds.width + 'x' + bounds.height + '@' + bounds.x + ',' + bounds.y : 'windowed');
+  let shownAt = 0; let painted = false; let kioskQueued = false;
+  const maybeKiosk = () => {
+    if (!KIOSK || kioskQueued || !shownAt || !painted || !alive(w)) return;
+    kioskQueued = true;
+    setTimeout(() => enterKiosk(w, 0), Math.max(0, KIOSK_SETTLE_MS - (Date.now() - shownAt)) + 50);
   };
-  win.once('ready-to-show', reveal);
-  win.webContents.once('did-fail-load', reveal);
+  const reveal = (why) => {
+    if (!alive(w) || w._kftReplaced) return;
+    if (!shownAt) { shownAt = Date.now(); w.show(); focusApp(w); slog('show', why); }
+    maybeKiosk();
+  };
+  readyHandler = (sender) => {
+    if (!alive(w) || sender !== w.webContents) return;
+    slog('kft:ready', painted ? 'again' : '');
+    if (!painted) { painted = true; reveal('kft:ready'); }
+  };
+  w.once('ready-to-show', () => { slog('ready-to-show'); reveal('ready-to-show'); });
+  setTimeout(() => { if (!alive(w)) return; if (!painted) { painted = true; slog('ready-fallback', READY_FALLBACK_MS + ' ms'); } reveal('fallback'); }, READY_FALLBACK_MS);
+  w.on('enter-full-screen', () => slog('enter-full-screen'));
+  w.webContents.on('did-finish-load', () => slog('did-finish-load'));
+  w.webContents.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
+    if (isMainFrame === false || code === -3) return; // a frame (YouTube) or an aborted load
+    slog('did-fail-load', code + ' ' + desc);
+    reveal('did-fail-load');
+    recover('did-fail-load ' + code);
+  });
+  w.webContents.on('render-process-gone', (e, d) => { slog('render-process-gone', d && d.reason); reveal('render-process-gone'); recover('render-process-gone ' + (d && d.reason)); });
+  w.webContents.on('crashed', () => { slog('renderer-crashed'); reveal('crashed'); recover('renderer-crashed'); }); // Electron 11
+  w.on('unresponsive', () => {
+    slog('unresponsive');
+    clearTimeout(w._kftHang);
+    w._kftHang = setTimeout(() => { if (alive(w) && !w._kftReplaced) recover('unresponsive for 15 s', true); }, 15000);
+  });
+  w.on('responsive', () => { if (w._kftHang) { clearTimeout(w._kftHang); w._kftHang = null; slog('responsive'); } });
+  w.on('close', (e) => { if (!allowQuit && !w._kftReplaced) e.preventDefault(); });
+  w.on('closed', () => { if (win === w) win = null; });
   if (KIOSK) {
-    const reloadWin = () => { if (win && !win.isDestroyed()) setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, 1000); };
-    app.on('gpu-process-crashed', reloadWin); // Electron 11
-    app.on('child-process-gone', (e, d) => { if (d && d.type === 'GPU') reloadWin(); }); // Electron 12+
+    w.on('minimize', () => { w.restore(); focusApp(w); });
+    // Never call setKiosk(true) synchronously here: it is a no-op while is_kiosk_ is still true, and it collides with the
+    // Space exit animation on macOS 10.13+. Wait, check, then toggle kiosk off and on. Capped so it can never loop.
+    w.on('leave-full-screen', () => {
+      slog('leave-full-screen');
+      if (allowQuit || w._kftKioskSettling || w._kftKioskFallback || w._kftReplaced) return;
+      const now = Date.now();
+      w._kftRekiosk = (w._kftRekiosk || []).filter((t) => now - t < 60000);
+      if (w._kftRekiosk.length >= 5) { slog('rekiosk-capped'); return; }
+      w._kftRekiosk.push(now);
+      setTimeout(() => {
+        if (allowQuit || !alive(w) || w.isFullScreen()) return;
+        try { w.setKiosk(false); } catch (e) {}
+        setTimeout(() => { if (!allowQuit && alive(w) && !w.isFullScreen()) { focusApp(w); enterKiosk(w, 0); } }, 150);
+      }, 350);
+    });
+    w.webContents.on('devtools-opened', () => w.webContents.closeDevTools());
   }
-  win.webContents.on('render-process-gone', () => { reveal(); if (KIOSK && win && !win.isDestroyed()) setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, 1000); });
-  setTimeout(reveal, 4000);
-  win.on('close', (e) => { if (!allowQuit) e.preventDefault(); });
-  win.on('closed', () => { win = null; });
-  if (KIOSK) {
-    win.on('minimize', () => { win.restore(); win.focus(); });
-    win.on('leave-full-screen', () => { if (!allowQuit && !win.isKiosk()) win.setKiosk(true); });
-    win.webContents.on('devtools-opened', () => win.webContents.closeDevTools());
-  }
-  win.webContents.on('before-input-event', (e, input) => {
+  w.webContents.on('before-input-event', (e, input) => {
     if (isStaffQuit(input)) { e.preventDefault(); staffQuit(); return; }
     if (KIOSK && isBlockedKey(input)) e.preventDefault();
   });
-  win.loadURL('app://kft/index.html');
-  win.webContents.once('did-finish-load', () => { if (CONFIG.refresh) setTimeout(refreshData, 1500); });
+  w.loadURL('app://kft/index.html');
+  w.webContents.once('did-finish-load', () => { if (CONFIG.refresh) setTimeout(refreshData, 1500); });
+  return w;
 }
 
 function secureSession() {
@@ -193,6 +348,8 @@ function secureSession() {
 // No downloads: the Centre's shared Macs keep no podcast files (Saved and offline listening were removed).
 ipcMain.handle('kft:config', () => ({ kiosk: KIOSK, idleMinutes: CONFIG.idleMinutes, refresh: CONFIG.refresh }));
 ipcMain.handle('kft:version', () => app.getVersion());
+// one-way: the renderer has drawn Home (two animation frames after the first route()); the window is shown and kiosk entered after this
+ipcMain.on('kft:ready', (e) => { if (readyHandler) readyHandler(e.sender); });
 
 // ---------- optional live refresh at startup (config "refresh") ----------
 // HTTP GET through Electron's net module (Electron 11 has no net.fetch); follows redirects; resolves null on failure.
@@ -283,25 +440,41 @@ async function dropStaleOverlay() {
   } catch (e) {}
 }
 
-if (!app.requestSingleInstanceLock()) { allowQuit = true; app.quit(); }
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
-app.on('web-contents-created', (e, wc) => lockNavigation(wc));
+slog('start', 'v' + app.getVersion() + ' electron ' + process.versions.electron + ' ' + process.platform + '/' + process.arch + (KIOSK ? ' kiosk' : ' windowed') + (IS_MAC && ELECTRON_MAJOR <= 11 && CONFIG.hardwareAcceleration !== true ? ' software-rendering' : ''));
+// A second copy exits at once, before anything is registered, so it can never race into createWindow().
+if (!app.requestSingleInstanceLock()) {
+  allowQuit = true;
+  slog('second-instance-exit');
+  app.exit(0);
+} else {
+  app.on('second-instance', () => { slog('second-instance'); if (alive(win)) { if (win.isMinimized()) win.restore(); win.show(); focusApp(win); } });
+  app.on('web-contents-created', (e, wc) => lockNavigation(wc));
+  // GPU process crash (Electron 11 event, and child-process-gone on Electron 11.? / 12+): reload the page
+  app.on('gpu-process-crashed', (e, killed) => { slog('gpu-process-crashed', killed ? 'killed' : ''); recover('gpu-process-crashed'); });
+  app.on('child-process-gone', (e, d) => { slog('child-process-gone', d && (d.type + ' ' + d.reason)); if (d && d.type === 'GPU') recover('gpu ' + d.reason); });
+  app.on('render-process-gone', (e, wc, d) => { slog('app render-process-gone', d && d.reason); });
+  process.on('uncaughtException', (err) => { slog('uncaughtException', err && (err.stack || err.message)); });
+  process.on('unhandledRejection', (err) => { slog('unhandledRejection', err && (err.stack || err.message || err)); });
 
-app.whenReady().then(async () => {
-  await dropStaleOverlay();
-  registerProtocol();
-  secureSession();
-  Menu.setApplicationMenu(appMenu());
-  // system-wide hot key as well as the menu and before-input-event: works whatever has focus (e.g. the YouTube frame)
-  for (const k of STAFF_KEYS) { try { globalShortcut.register(k, staffQuit); } catch (e) {} }
-  app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) {} });
-  // a system shutdown/restart/log-out must not be blocked by the kiosk
-  powerMonitor.on('shutdown', () => { allowQuit = true; });
-  createWindow();
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
-});
-app.on('before-quit', (e) => { if (!allowQuit) e.preventDefault(); });
-app.on('window-all-closed', () => { if (!IS_MAC || allowQuit) app.quit(); });
+  app.whenReady().then(async () => {
+    slog('ready');
+    await dropStaleOverlay();
+    registerProtocol();
+    secureSession();
+    Menu.setApplicationMenu(appMenu());
+    // system-wide hot key as well as the menu and before-input-event: works whatever has focus (the YouTube frame) and
+    // even when the page hangs, since it is handled in the main process
+    for (const k of STAFF_KEYS) { try { if (!globalShortcut.register(k, staffQuit)) slog('shortcut-not-registered', k); } catch (e) { slog('shortcut-error', k); } }
+    app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) {} slog('will-quit'); });
+    // a system shutdown/restart/log-out must not be blocked by the kiosk
+    powerMonitor.on('shutdown', () => { allowQuit = true; slog('shutdown'); });
+    clearSavedState();
+    createWindow();
+    app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); else if (alive(win)) { win.show(); focusApp(win); } });
+  }).catch((e) => { slog('startup-error', e && (e.stack || e.message)); });
+  app.on('before-quit', (e) => { if (!allowQuit) e.preventDefault(); });
+  app.on('window-all-closed', () => { if (!IS_MAC || allowQuit) app.quit(); });
+}
 
 // Kiosk: only the staff exit and editing (copy/paste in the search field). No Quit, Close, Hide, Minimize, Reload or DevTools.
 function appMenu() {

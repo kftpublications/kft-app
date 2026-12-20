@@ -16,6 +16,8 @@ sleep 1
 RC=0
 # engine guard (Electron 11 = Chromium 87 / Node 12): syntax and APIs
 node "$D/tests/compat.mjs" >/dev/null || { echo "FAIL tests/compat.mjs (run: node tests/compat.mjs)"; RC=1; }
+# main-process lifecycle (kiosk entry, watchdog, staff exit, crash recovery) against a stand-in for the Electron API
+node "$D/tests/main-sim.mjs" || RC=1
 if [ "$WHICH" = electron ] || [ "$WHICH" = all ]; then TARGET=electron VP=$2 node "$D/tests/ui.mjs" || RC=1; fi
 # perf targets (boot payload, covers, data operations, transcript open, bounded cache): app/ build, once
 if [ "$WHICH" = bench ] || { [ "$WHICH" = all ] && [ -z "$2" ]; }; then CHECK=1 BASE=http://127.0.0.1:5180/ node "$D/tests/bench.mjs" after || RC=1; fi

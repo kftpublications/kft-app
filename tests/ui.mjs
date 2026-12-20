@@ -67,11 +67,12 @@ async function ctxFor(vp) {
     // stand-in for src/main/preload.cjs: records calls so the tests can check the desktop-only paths
     await ctx.addInitScript(() => {
       const calls = []; window.__kftCalls = calls;
-      // the same three functions src/main/preload.cjs exposes (no openExternal, no downloads)
+      // the same functions src/main/preload.cjs exposes (no openExternal, no downloads)
       window.kft = {
         config: async () => { calls.push(['config']); return { kiosk: true, idleMinutes: 20, refresh: false }; },
         version: async () => '1.0.0',
         onDataUpdated: () => {},
+        ready: () => { calls.push(['ready', performance.now()]); },
       };
     });
   }
@@ -182,6 +183,7 @@ for (const vp of VPS) {
   ok(`${tag} home sections separated by 1px hairlines`, await page.evaluate(() => [...document.querySelectorAll('main .section')].every((e) => getComputedStyle(e).borderTopWidth === '1px' && getComputedStyle(e).borderTopStyle === 'solid')));
   ok(`${tag} home has no daily quote / Instagram`, !(await page.content()).match(/instagram|daily passage|quote of the day/i));
   await layoutCheck(page, `${tag} home`); await borderCheck(page, `${tag} home`); await contrastCheck(page, `${tag} home`); await shot(page, `home-${tag}`);
+  if (TARGET === 'electron') { await page.waitForTimeout(300); const rd = await page.evaluate(() => ({ n: window.__kftCalls.filter((c) => c[0] === 'ready').length, at: (window.__kftCalls.find((c) => c[0] === 'ready') || [])[1], home: window.__homeAt })); ok(`${tag} renderer signals kft:ready once, after Home is drawn`, rd.n === 1 && rd.at >= rd.home, JSON.stringify(rd)); }
   ok(`${tag} ${TARGET}: bridge ${TARGET === 'electron' ? 'present' : 'absent'}`, (await page.evaluate(() => !!window.kft)) === (TARGET === 'electron'));
   ok(`${tag} assets load from relative paths`, await page.evaluate(() => [...document.querySelectorAll('link[rel=stylesheet], script[src], img[src]')].every((e) => !/^\//.test(e.getAttribute('href') || e.getAttribute('src'))) && document.fonts.check('16px "Source Serif 4 Variable"')));
 
