@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-22T10:55:45.269Z",
+  "generatedAt": "2026-12-23T11:03:59.236Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "3be3375cb7",
@@ -13,9 +13,9 @@
       "n": 320
     },
     "videos/kft/index.json": {
-      "v": "288806c957",
-      "bytes": 244034,
-      "n": 1174
+      "v": "bd13350faa",
+      "bytes": 244193,
+      "n": 1175
     },
     "videos/kft/playlists.json": {
       "v": "6771471035",
@@ -23,9 +23,9 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "ee23e86753",
-      "bytes": 46005,
-      "n": 76
+      "v": "cfae6afa96",
+      "bytes": 46144,
+      "n": 77
     },
     "videos/official/index.json": {
       "v": "fdfc05faeb",
@@ -63,17 +63,17 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "bb7c48db23",
-      "bytes": 27644,
+      "v": "4de9bf395e",
+      "bytes": 27672,
       "n": 135
     },
     "search.json": {
-      "v": "994a20b8ef",
-      "bytes": 816185,
-      "n": 7424
+      "v": "b0db248f43",
+      "bytes": 816264,
+      "n": 7425
     },
     "coverage.json": {
-      "v": "09edbd0084",
+      "v": "edf97eca19",
       "bytes": 953,
       "n": 3326
     }
@@ -81,8 +81,8 @@
   "counts": {
     "uoc": 308,
     "collection": 320,
-    "kft": 1174,
-    "kftShorts": 37,
+    "kft": 1175,
+    "kftShorts": 38,
     "official": 2228,
     "other": 1,
     "archive": 3326,
@@ -376,6 +376,16 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "aZbaCR-YGn4",
+        "title": "Beauty is complete harmony",
+        "date": "2026-12-22",
+        "thumbnail": "https://i.ytimg.com/vi/aZbaCR-YGn4/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
+      {
         "id": "m7osldiFkBY",
         "title": "What will you do with your leisure time?",
         "date": "2026-12-21",
@@ -460,16 +470,6 @@
         "title": "Why compare yourself?",
         "date": "2026-12-15",
         "thumbnail": "https://i.ytimg.com/vi/bR9pFlMvPbg/mqdefault.jpg",
-        "kind": "short",
-        "format": "extract",
-        "short": true,
-        "channel": "kft"
-      },
-      {
-        "id": "delNPpvP-Y4",
-        "title": "Are you living a double life?",
-        "date": "2026-12-14",
-        "thumbnail": "https://i.ytimg.com/vi/delNPpvP-Y4/mqdefault.jpg",
         "kind": "short",
         "format": "extract",
         "short": true,
