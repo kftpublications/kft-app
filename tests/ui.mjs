@@ -590,7 +590,9 @@ for (const vp of VPS) {
   }
   {
     // shared-computer reset: after 20 idle minutes with nothing playing the app returns to Home and clears the session
-    const p2 = await ctx.newPage();
+    // use a separate BrowserContext: Playwright's page.clock is shared across a context and would otherwise advance `page`'s idle timer
+    const ctx2 = await ctxFor(vp);
+    const p2 = await ctx2.newPage();
     await p2.clock.install();
     await p2.goto(BASE + '#/read/transcripts'); await p2.waitForSelector('main h1');
     await p2.locator('#q').fill('fear'); await p2.waitForTimeout(400);
@@ -606,7 +608,7 @@ for (const vp of VPS) {
     await p2.evaluate(() => { const f = document.querySelector('.video-wrap iframe'); window.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ event: 'onStateChange', info: 1 }), origin: 'https://www.youtube-nocookie.com', source: f.contentWindow })); });
     await p2.clock.runFor(30 * 60000);
     ok(`${tag} no idle reset while a video plays`, (await p2.evaluate(() => location.hash)).startsWith('#/video/') && (await p2.locator('.video-wrap iframe').count()) === 1);
-    await p2.close();
+    await ctx2.close();
   }
 
   {

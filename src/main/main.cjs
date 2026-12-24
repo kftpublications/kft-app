@@ -312,6 +312,7 @@ function createWindow() {
       w._kftRekiosk.push(now);
       setTimeout(() => {
         if (allowQuit || !alive(w) || w.isFullScreen()) return;
+        w._kftKioskSettling = true;
         try { w.setKiosk(false); } catch (e) {}
         setTimeout(() => { if (!allowQuit && alive(w) && !w.isFullScreen()) { focusApp(w); enterKiosk(w, 0); } }, 150);
       }, 350);
@@ -466,8 +467,9 @@ if (!app.requestSingleInstanceLock()) {
     // even when the page hangs, since it is handled in the main process
     for (const k of STAFF_KEYS) { try { if (!globalShortcut.register(k, staffQuit)) slog('shortcut-not-registered', k); } catch (e) { slog('shortcut-error', k); } }
     app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) {} slog('will-quit'); });
-    // a system shutdown/restart/log-out must not be blocked by the kiosk
+    // a system shutdown/restart/log-out or admin launchctl stop must not be blocked by the kiosk
     powerMonitor.on('shutdown', () => { allowQuit = true; slog('shutdown'); });
+    for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { slog('signal', sig); staffQuit(); });
     clearSavedState();
     createWindow();
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); else if (alive(win)) { win.show(); focusApp(win); } });

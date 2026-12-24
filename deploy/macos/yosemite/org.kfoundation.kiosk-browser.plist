@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Yosemite only: opens the kiosk browser full screen on the local web build at login and restarts it if it stops.
+<!-- Yosemite backup: opens the kiosk browser full screen on the local web build at login and restarts it if it stops.
      This version is for Chromium Legacy installed as /Applications/Chromium.app; see YOSEMITE.md for Firefox Dynasty.
-     Install: sudo cp org.kfoundation.kiosk-browser.plist /Library/LaunchAgents/ ; sudo chown root:wheel /Library/LaunchAgents/org.kfoundation.kiosk-browser.plist -->
+     Install for the kiosk user only (keeps admin logins normal): see YOSEMITE.md section 3. -->
 <plist version="1.0">
 <dict>
   <key>Label</key>

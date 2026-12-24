@@ -12,7 +12,7 @@ const ok = (name, cond, info = '') => { n++; if (!cond) fails++; console.log((co
 const run = (scenario, platform = 'darwin') => new Promise((res, rej) => execFile(process.execPath, [join(HERE, 'main-sim.cjs'), scenario, platform, mkdtempSync(join(tmpdir(), 'kftsim-'))], { timeout: 30000, maxBuffer: 1 << 24 }, (e, out, err) => { if (e) rej(new Error(scenario + ': ' + e.message + '\n' + err)); else res(JSON.parse(out)); }));
 const ev = (r, name) => r.log.filter((x) => x.ev === name);
 const first = (r, name, pred = () => true) => r.log.find((x) => x.ev === name && pred(x));
-const names = ['cold', 'no-ready', 'watchdog-fail-once', 'watchdog-fail-always', 'second-instance', 'staff-exit-key', 'staff-exit-global', 'blocked-keys', 'leave-full-screen', 'gpu-crash', 'renderer-gone', 'hw-override'];
+const names = ['cold', 'no-ready', 'watchdog-fail-once', 'watchdog-fail-always', 'second-instance', 'staff-exit-key', 'staff-exit-global', 'sigterm', 'blocked-keys', 'leave-full-screen', 'gpu-crash', 'renderer-gone', 'hw-override'];
 const R = Object.fromEntries(await Promise.all(names.map(async (s) => [s, await run(s)])));
 const L = { cold: await run('cold', 'linux'), staff: await run('staff-exit-key', 'linux') };
 
@@ -37,7 +37,7 @@ const L = { cold: await run('cold', 'linux'), staff: await run('staff-exit-key',
   ok('watchdog: retry fails too -> kept a visible full-bounds window, no third attempt', ks.filter((x) => x.data === true).length === 2 && !r.final.kiosk && r.final.visible && /watchdog-fallback/.test(r.startup), ks.map((x) => x.data).join(',')); }
 { const r = R['second-instance'];
   ok('second instance: exit(0) at once, no window, no whenReady', ev(r, 'exit').length === 1 && ev(r, 'exit')[0].data === 0 && !first(r, 'new-window') && !first(r, 'whenReady')); }
-for (const [s, r] of [['key (Option makes key "Œ", matched on code KeyE)', R['staff-exit-key']], ['global shortcut', R['staff-exit-global']]]) {
+for (const [s, r] of [['key (Option makes key "Œ", matched on code KeyE)', R['staff-exit-key']], ['global shortcut', R['staff-exit-global']], ['SIGTERM (launchctl stop)', R.sigterm]]) {
   const q = first(r, 'quit'); const u = first(r, 'globalShortcut.unregisterAll'); const kf = first(r, 'setKiosk', (x) => x.data === false);
   ok(`staff exit by ${s}: shortcuts unregistered, kiosk left, then quit`, q && u && kf && u.t <= q.t && kf.t <= q.t && (s.startsWith('key') ? first(r, 'prevented').data === true : true));
 }

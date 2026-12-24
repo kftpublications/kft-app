@@ -2,9 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Krishnamurti Foundation desktop app: start at login and restart if it ever stops.
-  Install (as an administrator):  sudo sh install-launchagent.sh
-  Location: /Library/LaunchAgents/org.kfoundation.desktop.plist  (owner root:wheel, mode 644)
-  It runs in the logged-in user's session (the Centre's standard "kiosk" user with automatic login).
+  Install (as an administrator):  sudo sh install-launchagent.sh Centre
+  Location: /Users/<kiosk-user>/Library/LaunchAgents/org.kfoundation.desktop.plist  (owned by <kiosk-user>, mode 644)
+  Installing per-user keeps administrator logins (Fast User Switching) out of kiosk mode.
 -->
 <plist version="1.0">
 <dict>

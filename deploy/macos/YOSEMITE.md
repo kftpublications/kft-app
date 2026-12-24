@@ -28,16 +28,23 @@ python "/Library/Application Support/Krishnamurti Foundation/kft-kiosk-server.py
 
 ## 3. Start both at login (LaunchAgents)
 
+Install the local server system-wide and the kiosk browser only for the `Centre` user (so logging in as an administrator via Fast User Switching stays normal):
+
 ```sh
 cd yosemite
-sudo cp org.kfoundation.kiosk-server.plist org.kfoundation.kiosk-browser.plist /Library/LaunchAgents/
-sudo chown root:wheel /Library/LaunchAgents/org.kfoundation.kiosk-*.plist
-sudo chmod 644 /Library/LaunchAgents/org.kfoundation.kiosk-*.plist
+sudo cp org.kfoundation.kiosk-server.plist /Library/LaunchAgents/
+sudo chown root:wheel /Library/LaunchAgents/org.kfoundation.kiosk-server.plist
+sudo chmod 644 /Library/LaunchAgents/org.kfoundation.kiosk-server.plist
+
+sudo mkdir -p /Users/Centre/Library/LaunchAgents
+sudo cp org.kfoundation.kiosk-browser.plist /Users/Centre/Library/LaunchAgents/
+sudo chown Centre:staff /Users/Centre/Library/LaunchAgents /Users/Centre/Library/LaunchAgents/org.kfoundation.kiosk-browser.plist
+sudo chmod 644 /Users/Centre/Library/LaunchAgents/org.kfoundation.kiosk-browser.plist
 ```
 
 Both have `RunAtLoad` and `KeepAlive`, so with the standard `Centre` user and automatic login (`README.md`, section 1) the browser opens full screen on the app at power-on and comes back if it is closed. Chromium's `--kiosk` hides the address bar and tabs; Cmd+Q still quits it, but KeepAlive reopens it within 10 seconds. Limit the `Centre` user to Chromium with Parental Controls (README section 4) so nothing else can be opened.
 
-To leave for maintenance: log in as the administrator with Fast User Switching, or `sudo launchctl unload /Library/LaunchAgents/org.kfoundation.kiosk-browser.plist` (and `…kiosk-server.plist`).
+To leave for maintenance: log in as the administrator with Fast User Switching, or `sudo launchctl bootout gui/$(id -u Centre) /Users/Centre/Library/LaunchAgents/org.kfoundation.kiosk-browser.plist` (and `sudo launchctl unload /Library/LaunchAgents/org.kfoundation.kiosk-server.plist`).
 
 ## 4. Updating
 

@@ -25,14 +25,14 @@ The Centre's video-room Macs run the app as a kiosk: it opens full screen when t
 
 ## 3. Start on power-on and restart if closed (LaunchAgent)
 
-From this folder, as the administrator:
+From this folder, as the administrator (replace `Centre` with your kiosk user's short account name):
 
 ```sh
-sudo sh install-launchagent.sh            # copies org.kfoundation.desktop.plist to /Library/LaunchAgents (root:wheel, 644)
-sudo sh install-launchagent.sh --config   # the same, plus config.json (below) for all users of this Mac
+sudo sh install-launchagent.sh Centre            # copies org.kfoundation.desktop.plist to /Users/Centre/Library/LaunchAgents
+sudo sh install-launchagent.sh Centre --config   # the same, plus machine-wide config.json (below)
 ```
 
-`org.kfoundation.desktop.plist` has `RunAtLoad = true` (opens at login, so with automatic login: at power-on) and `KeepAlive = true` (macOS starts the app again within 10 seconds if it stops or crashes). It runs in the logged-in user's session.
+`org.kfoundation.desktop.plist` has `RunAtLoad = true` (opens at login, so with automatic login: at power-on) and `KeepAlive = true` (macOS starts the app again within 10 seconds if it stops or crashes). Installing it in `Centre`'s own `LaunchAgents` folder ensures it starts **only** for `Centre` and never puts the administrator account into kiosk mode during Fast User Switching. (Pass `--all-users` only if you want it in `/Library/LaunchAgents` for every account.)
 
 ### Settings (config.json)
 
@@ -54,7 +54,7 @@ For development run the app with `--windowed` (normal window, menus, DevTools): 
 Press **Cmd+Option+Shift+E**. Because of `KeepAlive`, macOS opens the app again after about 10 seconds. To work on the Mac:
 
 - use **Fast User Switching** (enable it in Users & Groups > Login Options; press Cmd+Option+Shift+E, then pick the administrator from the menu-bar user menu within 10 seconds), or log in remotely (Screen Sharing / SSH) as the administrator, or
-- stop it for this session as the administrator: `sudo launchctl bootout gui/$(id -u Centre) /Library/LaunchAgents/org.kfoundation.desktop.plist` (it starts again at the next login), or
+- stop it for this session as the administrator: `sudo launchctl bootout gui/$(id -u Centre) /Users/Centre/Library/LaunchAgents/org.kfoundation.desktop.plist` (it starts again at the next login), or
 - if you prefer that the staff exit stays closed until the next login, change `KeepAlive` in the plist to `<dict><key>SuccessfulExit</key><false/></dict>` (restart only after a crash).
 
 Shut down or restart with the power button menu (hold the power button) or remotely; the kiosk never blocks a system shutdown.

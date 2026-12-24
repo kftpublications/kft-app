@@ -4,9 +4,9 @@
 # electron: app/ served at http://127.0.0.1:5180/ with a stub preload bridge
 # web:      web/ (built first with npm run web) served under a sub-path at http://127.0.0.1:5182/kft/web-test/
 T=/workspace/projects/5f3e7f7a-7ca5-4fad-b59d-5006382e298c/work/kft-app-tests
-export PW=$T/node_modules/playwright/index.mjs
-export PW_CHROME=/workspace/work/.pw-browsers/chromium_headless_shell-1248/chrome-headless-shell-linux-arm64/chrome-headless-shell
-export LD_LIBRARY_PATH=$T/pwlibs
+export PW="${PW:-$T/node_modules/playwright/index.mjs}"
+export PW_CHROME="${PW_CHROME:-/workspace/work/.pw-browsers/chromium_headless_shell-1248/chrome-headless-shell-linux-arm64/chrome-headless-shell}"
+if [ -d "$T/pwlibs" ] && [ -z "$LD_LIBRARY_PATH" ]; then export LD_LIBRARY_PATH="$T/pwlibs"; fi
 D=$(cd "$(dirname "$0")/.." && pwd)
 WHICH=${1:-all}
 node "$D/scripts/serve.mjs" 5180 app >/dev/null 2>&1 & S1=$!
@@ -16,6 +16,8 @@ sleep 1
 RC=0
 # engine guard (Electron 11 = Chromium 87 / Node 12): syntax and APIs
 node "$D/tests/compat.mjs" >/dev/null || { echo "FAIL tests/compat.mjs (run: node tests/compat.mjs)"; RC=1; }
+# network allowlist and config precedence
+node "$D/tests/network.mjs" || RC=1
 # main-process lifecycle (kiosk entry, watchdog, staff exit, crash recovery) against a stand-in for the Electron API
 node "$D/tests/main-sim.mjs" || RC=1
 if [ "$WHICH" = electron ] || [ "$WHICH" = all ]; then TARGET=electron VP=$2 node "$D/tests/ui.mjs" || RC=1; fi

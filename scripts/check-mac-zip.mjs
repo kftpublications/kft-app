@@ -56,6 +56,7 @@ for (const zip of zips.filter((f) => /-mac-/.test(f))) {
   const exeName = /<key>CFBundleExecutable<\/key>\s*<string>([^<]+)<\/string>/.exec(plist)?.[1];
   ok(exeName === 'Krishnamurti Foundation' && /CFBundleIdentifier<\/key>\s*<string>org\.kfoundation\.desktop</.test(plist), `Info.plist: executable "${exeName}", bundle id org.kfoundation.desktop, minimum macOS ${/LSMinimumSystemVersion<\/key>\s*<string>([^<]+)/.exec(plist)?.[1]}`);
   ok(/LSMinimumSystemVersion<\/key>\s*<string>([^<]+)/.exec(plist)?.[1] === t.minSystem, `LSMinimumSystemVersion ${t.minSystem} (package.json kft.targets)`);
+  ok(/<key>NSQuitAlwaysKeepsWindows<\/key>\s*<false\/>/.test(plist), 'Info.plist disables macOS window restoration (NSQuitAlwaysKeepsWindows=false)');
   const fw = await readFile(join(appDir, 'Frameworks/Electron Framework.framework/Resources/Info.plist'), 'utf8');
   const ev = /<key>CFBundleVersion<\/key>\s*<string>([^<]+)<\/string>/.exec(fw)?.[1];
   ok(ev === t.electron, `Electron Framework version ${ev} (expected ${t.electron})`);

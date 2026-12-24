@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Krishnamurti Foundation kiosk web build: tiny local web server for OS X 10.10 Yosemite (no Electron build runs there).
+"""Krishnamurti Foundation kiosk web build: tiny local web server for the OS X 10.10 Yosemite backup route.
 
 Serves the locked-down web build (the folder made by `npm run web`) on http://127.0.0.1:8080/ only, for a kiosk browser
 (Chromium Legacy or Firefox Dynasty in kiosk mode). Works with the Python 2.7 that ships with Yosemite and with Python 3.

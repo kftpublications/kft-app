@@ -112,6 +112,7 @@ switch (scenario) {
   case 'leave-full-screen': at(4500, () => { const w = W(); rec('leave-sim'); w.fs = false; w.emit('leave-full-screen'); }); break;
   case 'gpu-crash': at(4000, () => { app.emit('gpu-process-crashed', {}, false); app.emit('child-process-gone', {}, { type: 'GPU', reason: 'crashed' }); }); break;
   case 'renderer-gone': at(4000, () => { const w = W(); w.webContents.crashed = true; w.webContents.emit('render-process-gone', {}, { reason: 'crashed' }); }); break;
+  case 'sigterm': at(2500, () => process.emit('SIGTERM')); break;
   default: break;
 }
 const END = { 'no-ready': 10500, 'watchdog-fail-always': 9000, 'watchdog-fail-once': 8000, 'leave-full-screen': 9000, 'gpu-crash': 6000, 'renderer-gone': 6000 }[scenario] || 5000;
