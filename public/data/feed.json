@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-23T11:03:59.236Z",
+  "generatedAt": "2026-12-24T11:04:48.125Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "3be3375cb7",
@@ -13,9 +13,9 @@
       "n": 320
     },
     "videos/kft/index.json": {
-      "v": "bd13350faa",
-      "bytes": 244193,
-      "n": 1175
+      "v": "fae1ef6baf",
+      "bytes": 244332,
+      "n": 1176
     },
     "videos/kft/playlists.json": {
       "v": "6771471035",
@@ -23,9 +23,9 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "cfae6afa96",
-      "bytes": 46144,
-      "n": 77
+      "v": "eae3bcefdd",
+      "bytes": 46303,
+      "n": 78
     },
     "videos/official/index.json": {
       "v": "fdfc05faeb",
@@ -33,7 +33,7 @@
       "n": 2228
     },
     "videos/official/playlists.json": {
-      "v": "87b0b3d58b",
+      "v": "2832e8905b",
       "bytes": 3983,
       "n": 12
     },
@@ -63,17 +63,17 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "4de9bf395e",
-      "bytes": 27672,
+      "v": "50e69408d4",
+      "bytes": 27700,
       "n": 135
     },
     "search.json": {
-      "v": "b0db248f43",
-      "bytes": 816264,
-      "n": 7425
+      "v": "ad428134e3",
+      "bytes": 816323,
+      "n": 7426
     },
     "coverage.json": {
-      "v": "edf97eca19",
+      "v": "475d1d9cb1",
       "bytes": 953,
       "n": 3326
     }
@@ -81,8 +81,8 @@
   "counts": {
     "uoc": 308,
     "collection": 320,
-    "kft": 1175,
-    "kftShorts": 38,
+    "kft": 1176,
+    "kftShorts": 39,
     "official": 2228,
     "other": 1,
     "archive": 3326,
@@ -376,6 +376,16 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "tbAaALddCvA",
+        "title": "Desire",
+        "date": "2026-12-23",
+        "thumbnail": "https://i.ytimg.com/vi/tbAaALddCvA/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
+      {
         "id": "aZbaCR-YGn4",
         "title": "Beauty is complete harmony",
         "date": "2026-12-22",
@@ -463,16 +473,6 @@
         "kind": "extract",
         "format": "extract",
         "short": false,
-        "channel": "kft"
-      },
-      {
-        "id": "bR9pFlMvPbg",
-        "title": "Why compare yourself?",
-        "date": "2026-12-15",
-        "thumbnail": "https://i.ytimg.com/vi/bR9pFlMvPbg/mqdefault.jpg",
-        "kind": "short",
-        "format": "extract",
-        "short": true,
         "channel": "kft"
       }
     ],
