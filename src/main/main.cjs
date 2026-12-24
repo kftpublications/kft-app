@@ -384,7 +384,7 @@ async function changedSince(since) {
   const wp = (t) => S.wp + t + '?per_page=1&_fields=id' + (since ? '&modified_after=' + encodeURIComponent(since) : '');
   const urls = [S.pub + 'coverage.json', S.rss.uoc, S.rss.collection, wp('pages'), wp('kft_transcript')];
   const res = await Promise.all(urls.map((u) => httpGet(u, { timeout: 20000, headers: { 'Cache-Control': 'no-cache' } })));
-  if (res.some((r) => !r || r.status >= 400)) return {};
+  if (res.some((r) => !r || r.status >= 400)) throw new Error('preflight failed');
   const state = { pub: hdr1(res[0], 'ETag') || res[0].text.length, uoc: hdr1(res[1], 'ETag') || res[1].text.length, col: hdr1(res[2], 'ETag') || res[2].text.length };
   const wpChanged = Number(hdr1(res[3], 'X-WP-Total') || 1) > 0 || Number(hdr1(res[4], 'X-WP-Total') || 1) > 0;
   const same = since && !wpChanged && prev.pub === state.pub && prev.uoc === state.uoc && prev.col === state.col;

@@ -12,7 +12,7 @@ const ok = (name, cond, info = '') => { n++; if (!cond) fails++; console.log((co
 const run = (scenario, platform = 'darwin') => new Promise((res, rej) => execFile(process.execPath, [join(HERE, 'main-sim.cjs'), scenario, platform, mkdtempSync(join(tmpdir(), 'kftsim-'))], { timeout: 30000, maxBuffer: 1 << 24 }, (e, out, err) => { if (e) rej(new Error(scenario + ': ' + e.message + '\n' + err)); else res(JSON.parse(out)); }));
 const ev = (r, name) => r.log.filter((x) => x.ev === name);
 const first = (r, name, pred = () => true) => r.log.find((x) => x.ev === name && pred(x));
-const names = ['cold', 'no-ready', 'watchdog-fail-once', 'watchdog-fail-always', 'second-instance', 'staff-exit-key', 'staff-exit-global', 'sigterm', 'blocked-keys', 'leave-full-screen', 'gpu-crash', 'renderer-gone', 'hw-override'];
+const names = ['cold', 'no-ready', 'watchdog-fail-once', 'watchdog-fail-always', 'second-instance', 'staff-exit-key', 'staff-exit-global', 'sigterm', 'blocked-keys', 'leave-full-screen', 'gpu-crash', 'renderer-gone', 'hw-override', 'refresh-blocked'];
 const R = Object.fromEntries(await Promise.all(names.map(async (s) => [s, await run(s)])));
 const L = { cold: await run('cold', 'linux'), staff: await run('staff-exit-key', 'linux') };
 
@@ -50,6 +50,8 @@ for (const [s, r] of [['key (Option makes key "Œ", matched on code KeyE)', R['s
 { const r = R['renderer-gone'];
   ok('renderer crash: page reloaded once, logged', ev(r, 'reload').length === 1 && /render-process-gone/.test(r.startup)); }
 ok('config "hardwareAcceleration": true keeps GPU rendering on', !first(R['hw-override'], 'disableHardwareAcceleration'));
+{ const r = R['refresh-blocked']; const reqs = ev(r, 'net.request'); const states = ev(r, 'send').map((x) => x.data && x.data.state);
+  ok('refresh preflight blocked at router: aborts after the 5 preflight requests (no full buildData fetch), fails silently', reqs.length === 5 && states.includes('checking') && states.includes('failed'), `requests=${reqs.length} states=${states.join(',')}`); }
 { const r = L.cold;
   ok('Linux: no disableHardwareAcceleration, no Saved State step, kiosk entered after show', !first(r, 'disableHardwareAcceleration') && first(r, 'show').t < first(r, 'setKiosk').t && r.final.fs);
   ok('Linux: staff exit Ctrl+Alt+Shift+E quits', !!first(L.staff, 'quit') && ev(r, 'globalShortcut.register').some((x) => x.data === 'Control+Alt+Shift+E')); }

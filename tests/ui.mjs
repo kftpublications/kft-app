@@ -362,11 +362,12 @@ for (const vp of VPS) {
   await page.waitForSelector('.video-wrap .start');
   {
     const g = await page.evaluate(() => {
-      const w = document.querySelector('.video-wrap').getBoundingClientRect(), b = document.querySelector('.video-wrap .start').getBoundingClientRect(), sp = document.querySelector('.video-wrap .start span').getBoundingClientRect();
-      return { w: [w.left, w.top, w.width, w.height], b: [b.left, b.top, b.width, b.height], dx: (sp.left + sp.width / 2) - (w.left + w.width / 2), dy: (sp.top + sp.height / 2) - (w.top + w.height / 2) };
+      const spEl = document.querySelector('.video-wrap .start span');
+      const w = document.querySelector('.video-wrap').getBoundingClientRect(), b = document.querySelector('.video-wrap .start').getBoundingClientRect(), sp = spEl.getBoundingClientRect();
+      return { w: [w.left, w.top, w.width, w.height], b: [b.left, b.top, b.width, b.height], dx: (sp.left + sp.width / 2) - (w.left + w.width / 2), dy: (sp.top + sp.height / 2) - (w.top + w.height / 2), text: spEl.textContent, tri: parseFloat(getComputedStyle(spEl, '::before').borderLeftWidth) };
     });
     ok(`${tag} poster play button covers the whole video area`, g.b.every((v, i) => Math.abs(v - g.w[i]) <= 1), JSON.stringify(g));
-    ok(`${tag} poster play label centred in the video`, Math.abs(g.dx) <= 1 && Math.abs(g.dy) <= 1, JSON.stringify(g));
+    ok(`${tag} poster play label centred in the video (CSS triangle, no font glyph)`, Math.abs(g.dx) <= 1 && Math.abs(g.dy) <= 1 && !/▶/.test(g.text) && g.tri >= 8, JSON.stringify(g));
   }
   const vid = decodeURIComponent(page.url().split('#/video/')[1]);
   await page.locator('.video-wrap .start').click();
@@ -419,6 +420,15 @@ for (const vp of VPS) {
   const ep = pods.shows.collection.episodes[0];
   await go(page, '#/episode/' + ep.key); await layoutCheck(page, `${tag} episode`); if (full) await shot(page, `episode-${tag}`);
   ok(`${tag} no Save button or Saved nav`, (await page.locator('button.btn', { hasText: 'Save' }).count()) === 0 && (await page.locator('a[href="#/saved"]').count()) === 0);
+  {
+    await page.locator('#pl-speed').click();
+    await page.locator('button.play-ep').click();
+    const sp = await page.evaluate(() => {
+      const btn = document.querySelector('button.play-ep'), audio = document.getElementById('audio');
+      return { text: btn.textContent, tri: parseFloat(getComputedStyle(btn, '::before').borderLeftWidth), rate: audio.playbackRate, label: document.getElementById('pl-speed').textContent };
+    });
+    ok(`${tag} episode play button uses CSS triangle and keeps chosen playback speed across episodes`, !/▶/.test(sp.text) && sp.tri >= 6 && sp.rate === 1.25 && sp.label === '1.25×', JSON.stringify(sp));
+  }
   await page.evaluate(() => document.getElementById('pl-close').click());
 
   // read
@@ -596,12 +606,12 @@ for (const vp of VPS) {
     await p2.clock.install();
     await p2.goto(BASE + '#/read/transcripts'); await p2.waitForSelector('main h1');
     await p2.locator('#q').fill('fear'); await p2.waitForTimeout(400);
-    await p2.evaluate(() => localStorage.setItem('kft.pos.test', '123'));
+    await p2.evaluate(() => { localStorage.setItem('kft.pos.test', '123'); document.getElementById('pl-speed').click(); });
     await p2.clock.runFor(10 * 60000);
     ok(`${tag} idle 10 min: no reset yet`, (await p2.evaluate(() => location.hash)).startsWith('#/search'));
     await p2.clock.runFor(11 * 60000);
-    const r = await p2.evaluate(() => ({ hash: location.hash, q: document.getElementById('q').value, pos: localStorage.getItem('kft.pos.test'), player: document.getElementById('player').hidden, h1: document.querySelector('main h1')?.textContent }));
-    ok(`${tag} idle 21 min: back to Home, search cleared, kft.pos.* cleared, player closed`, r.hash === '#/home' && r.q === '' && r.pos === null && r.player && r.h1 === 'Home', JSON.stringify(r));
+    const r = await p2.evaluate(() => ({ hash: location.hash, q: document.getElementById('q').value, pos: localStorage.getItem('kft.pos.test'), player: document.getElementById('player').hidden, speed: document.getElementById('pl-speed').textContent, rate: document.getElementById('audio').playbackRate, h1: document.querySelector('main h1')?.textContent }));
+    ok(`${tag} idle 21 min: back to Home, search cleared, kft.pos.* cleared, player & speed reset`, r.hash === '#/home' && r.q === '' && r.pos === null && r.player && r.speed === '1×' && r.rate === 1 && r.h1 === 'Home', JSON.stringify(r));
     // never while a video plays
     await p2.goto(BASE + '#/video/' + catalog.videos.find((v) => !v.hidden && v.kind === 'full').id); await p2.waitForSelector('.video-wrap .start');
     await p2.locator('.video-wrap .start').click();
@@ -629,8 +639,8 @@ for (const vp of VPS) {
     // clicking opens the transcript at the first match
     await page.locator('[data-group=ft-transcripts] .row.ft').first().click();
     await page.waitForSelector('.prose .hit mark', { timeout: 15000 });
-    const hit = await page.evaluate(() => { const e = document.querySelector('.prose .hit'); const b = e.getBoundingClientRect(); return { top: b.top, vh: innerHeight, mark: e.querySelector('mark').textContent, first: [...document.querySelectorAll('.prose p, .prose li, .prose blockquote, .prose h3')].findIndex((x) => /conditioning/i.test(x.textContent)) === [...document.querySelectorAll('.prose p, .prose li, .prose blockquote, .prose h3')].indexOf(e) }; });
-    ok(`${tag} full text: result opens the transcript scrolled to the first match, word marked`, hit.top >= 0 && hit.top < hit.vh && /conditioning/i.test(hit.mark) && hit.first, JSON.stringify(hit));
+    const hit = await page.evaluate(() => { const e = document.querySelector('.prose .hit'); const b = e.getBoundingClientRect(); return { top: b.top, vh: innerHeight, mark: e.querySelector('mark').textContent, sp: e.querySelector('.sp')?.textContent || '', first: [...document.querySelectorAll('.prose p, .prose li, .prose blockquote, .prose h3')].findIndex((x) => /conditioning/i.test(x.textContent)) === [...document.querySelectorAll('.prose p, .prose li, .prose blockquote, .prose h3')].indexOf(e) }; });
+    ok(`${tag} full text: result opens the transcript scrolled to the first match, word marked, speaker label kept`, hit.top >= 0 && hit.top < hit.vh && /conditioning/i.test(hit.mark) && /^Questioner:\s*$/.test(hit.sp) && hit.first, JSON.stringify(hit));
     // two words = AND
     await ftGo('fear death');
     const e2 = await ftExpected('fear death');

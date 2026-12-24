@@ -25,7 +25,7 @@ class WebContents extends EventEmitter {
   reload() { rec('reload'); }
   isCrashed() { return this.crashed; }
   closeDevTools() {}
-  send(ch) { rec('send', ch); }
+  send(ch, arg) { rec('send', { ch, state: arg && arg.state }); }
   setWindowOpenHandler() {}
 }
 class BrowserWindow extends EventEmitter {
@@ -81,7 +81,15 @@ const electron = {
   app, BrowserWindow, ipcMain,
   protocol: { registerSchemesAsPrivileged: (s) => rec('privileged', s), registerBufferProtocol: () => {} },
   session: { defaultSession: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, webRequest: { onBeforeRequest() {}, onBeforeSendHeaders() {} } } },
-  net: { isOnline: () => false, request: () => { throw new Error('offline'); } },
+  net: {
+    isOnline: () => scenario === 'refresh-blocked',
+    request: (o) => {
+      rec('net.request', o && o.url);
+      const r = new EventEmitter(); r.setHeader = () => {}; r.abort = () => {};
+      r.end = () => setTimeout(() => r.emit('error', new Error('blocked')), 10);
+      return r;
+    },
+  },
   Menu: { setApplicationMenu() {}, buildFromTemplate: (t) => t },
   powerMonitor: new EventEmitter(),
   globalShortcut: { register(k, fn) { shortcuts[k] = fn; rec('globalShortcut.register', k); return true; }, unregisterAll() { rec('globalShortcut.unregisterAll'); } },

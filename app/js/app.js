@@ -353,7 +353,7 @@ view.topic = (id) => {
       out.push(h('section', { class: 'group key-video', 'data-group': 'key-video' },
         h('h2', { class: 'group-title', text: kind }),
         h('h3', { class: 'passage-title', text: title }),
-        videoEmbed(yt.id, v?.t || title, 'inline'),
+        videoEmbed(yt.id, title, 'inline'),
         h('p', { class: 'small' }, h('a', { href: `#/video/${encodeURIComponent(yt.id)}`, text: v ? 'Details and transcript' : 'Video page' }))));
     }
   }
@@ -472,7 +472,7 @@ function videoEmbed(id, title, extra) {
   return wrap;
 }
 function posterInto(wrap, id, title, extra) {
-  const start = h('button', { class: 'start', 'aria-label': `Play ${title}` }, h('span', { text: '▶  Play video' }));
+  const start = h('button', { class: 'start', 'aria-label': `Play ${title}` }, h('span', { text: 'Play video' }));
   const kids = [];
   if (extra !== 'inline') kids.push(h('img', { class: 'poster', src: thumb(id, 'hqdefault'), alt: '', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() }));
   kids.push(start);
@@ -576,7 +576,7 @@ view.episode = (key) => {
     h('div', { class: 'show-head' }, h('img', { src: showArt(e.show), alt: '' }), h('div', null,
       h('h1', { text: e.t }),
       h('p', { class: 'muted', text: [e.n ? 'Episode ' + e.n : '', fmtDate(e.date, 'full'), fmtMins(e.dur)].filter(Boolean).join(' · ') }),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', text: '▶ Play', onclick: () => playEpisode(e) })))),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary play-ep', text: 'Play', onclick: () => playEpisode(e) })))),
     h('div', { class: 'detail' }, h('div', null, desc, ch), h('div', null, topics.length ? h('div', null, h('div', { class: 'label', style: 'margin-bottom:6px', text: 'Topics' }), topics.map((t) => h('div', null, h('a', { href: `#/topics/${encodeURIComponent(t.id)}`, text: t.name })))) : null)),
   );
 };
@@ -752,9 +752,18 @@ function pumpSnippets() { while (snipBusy < 4 && SNIP.length) { snipBusy++; SNIP
 function showFirstMatch(body, q) {
   const { words, phrases } = ftQuery(q);
   for (const el of body.querySelectorAll('p, li, blockquote, h3')) {
-    const r = markText(el.textContent, words, phrases);
-    if (r.first < 0) continue;
-    el.replaceChildren(...r.nodes); el.classList.add('hit');
+    const sp = el.firstElementChild && el.firstElementChild.classList.contains('sp') ? el.firstElementChild : null;
+    if (sp) {
+      const spTxt = sp.textContent, rest = el.textContent.slice(spTxt.length);
+      if (markText(el.textContent, words, phrases).first < 0) continue;
+      sp.replaceChildren(...markText(spTxt, words, phrases).nodes);
+      el.replaceChildren(sp, ...markText(rest, words, phrases).nodes);
+    } else {
+      const r = markText(el.textContent, words, phrases);
+      if (r.first < 0) continue;
+      el.replaceChildren(...r.nodes);
+    }
+    el.classList.add('hit');
     el.scrollIntoView({ block: 'center' });
     return el;
   }
@@ -881,7 +890,7 @@ function pauseAudio() { if (!audio.paused) audio.pause(); }
 $('#pl-play').addEventListener('click', () => (audio.paused ? audio.play().catch(() => {}) : audio.pause()));
 $('#pl-back').addEventListener('click', () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
 $('#pl-fwd').addEventListener('click', () => { audio.currentTime = Math.min(audio.duration || 1e9, audio.currentTime + 30); });
-$('#pl-speed').addEventListener('click', () => { const i = (SPEEDS.indexOf(audio.playbackRate) + 1) % SPEEDS.length; audio.playbackRate = SPEEDS[i]; $('#pl-speed').textContent = SPEEDS[i] + '×'; });
+$('#pl-speed').addEventListener('click', () => { const i = (SPEEDS.indexOf(audio.playbackRate) + 1) % SPEEDS.length; audio.defaultPlaybackRate = audio.playbackRate = SPEEDS[i]; $('#pl-speed').textContent = SPEEDS[i] + '×'; });
 $('#pl-close').addEventListener('click', () => { audio.pause(); $('#player').hidden = true; document.documentElement.style.setProperty('--player-h', '0px'); });
 const range = $('#pl-range');
 let seeking = false;
@@ -999,7 +1008,7 @@ function mediaBusy() {
   return YT.known ? YT.playing : 'unknown';
 }
 function closePlayer() {
-  audio.pause(); audio.removeAttribute('src'); try { audio.load(); } catch {}
+  audio.pause(); audio.removeAttribute('src'); audio.defaultPlaybackRate = audio.playbackRate = 1; $('#pl-speed').textContent = '1×'; try { audio.load(); } catch {}
   P.ep = null; $('#player').hidden = true; document.documentElement.style.setProperty('--player-h', '0px');
 }
 function resetSession() {

@@ -94,8 +94,8 @@ npm run package             # stage (esbuild: chrome87 / node12), then build dis
 `npm run web` writes `web/`, a plain static website with the same UI and the bundled data snapshot (about 44 MB, no Electron). Copy the folder to any static host or open it through a local server (`npm run serve:web`, or `node scripts/serve.mjs 5182 web --base /some/path/` to try it under a sub-path). It is not published anywhere by this repo.
 
 - All paths are relative, so it works from a sub-path such as `https://host/some/path/`. Use https (or localhost): YouTube embeds use `https://www.youtube-nocookie.com/embed/` and need the page's own https origin as Referer.
-- Differences from the desktop app: no startup refresh (it shows the snapshot it was built with); links to other sites open in a new tab.
-- A small service worker (`sw.js`, network first) keeps the pages and data already opened available offline. It only runs on https or localhost.
+- Differences from the desktop app: no startup refresh (it shows the snapshot it was built with). Like the desktop app it has no links to other sites and resets to Home after 20 idle minutes.
+- A small service worker (`sw.js`: cache-first for versioned indexes, shards, fonts and images; cached byte ranges for `bodies.pack`; stale-while-revalidate for the app shell) keeps opened pages and data available offline. It only runs on https or localhost.
 - `index.html` carries `noindex, nofollow` so a test copy is not picked up by search engines.
 
 ### Rebuild the data
@@ -130,6 +130,8 @@ kfoundation.org uses licensed fonts (Tiempos, Neue Haas Unica, Helvetica Neue Co
 ### Tests
 
 - `tests/compat.mjs` — engine guard for Electron 11 (Chromium 87 / Node 12): ES2021 syntax, no newer APIs or CSS, main process CommonJS, esbuild lowering to chrome87/node12.
+- `tests/network.mjs` — pure-Node unit tests for the request allowlist (`src/main/network.cjs`) and settings precedence (`src/main/config.cjs`).
+- `tests/main-sim.mjs` — main-process lifecycle checks (`src/main/main.cjs`) against an Electron 11 API stand-in: cold launch, `kft:ready`, Space-transition watchdog, staff exit (`Cmd+Option+Shift+E`, global shortcut, `SIGTERM`), blocked Option shortcuts, and GPU/renderer crash recovery.
 - `tests/ui.mjs` — the UI in Playwright Chromium at 1280×800, 1440×900 and 1920×1080, for `TARGET=electron` (app/ with a stub of the preload bridge: config, version, data events) and `TARGET=web` (web/ served under a sub-path). Sections, counts against `coverage.json`, search and full-text search (one word, two-word AND, quoted phrase, diacritics, no result, cap 50 + show more, snippet marks, opening at the first match), audio player, YouTube embed URL and end-of-video reset, zero external links, the data fixes (4K Real Revolution, podcast uploads, Topic videos, places, caption codes, transcript dates and order, duplicates), Watch/Read sorting, Home order and video strip, the idle reset (Playwright clock), borders, contrast, dark mode, focus outlines, layout, console errors, offline use.
 - `tests/bench.mjs` — performance numbers and, with `CHECK=1`, the targets (boot payload, cover sizes, data operations < 2 ms, one transcript < 5 ms, bounded text cache).
 
