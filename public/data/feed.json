@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-24T11:04:48.125Z",
+  "generatedAt": "2026-12-25T11:15:18.826Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "3be3375cb7",
@@ -13,9 +13,9 @@
       "n": 320
     },
     "videos/kft/index.json": {
-      "v": "fae1ef6baf",
-      "bytes": 244332,
-      "n": 1176
+      "v": "48671fa565",
+      "bytes": 244654,
+      "n": 1178
     },
     "videos/kft/playlists.json": {
       "v": "6771471035",
@@ -23,14 +23,14 @@
       "n": 2
     },
     "videos/kft/descriptions.json": {
-      "v": "eae3bcefdd",
-      "bytes": 46303,
-      "n": 78
+      "v": "4ddd77dc2f",
+      "bytes": 46635,
+      "n": 80
     },
     "videos/official/index.json": {
-      "v": "fdfc05faeb",
-      "bytes": 488390,
-      "n": 2228
+      "v": "ce09e53dfe",
+      "bytes": 488547,
+      "n": 2229
     },
     "videos/official/playlists.json": {
       "v": "2832e8905b",
@@ -38,9 +38,9 @@
       "n": 12
     },
     "videos/official/descriptions.json": {
-      "v": "0f50e8a0a2",
-      "bytes": 91183,
-      "n": 140
+      "v": "b3e04d4f2f",
+      "bytes": 91384,
+      "n": 141
     },
     "videos/other/index.json": {
       "v": "b1b4246ede",
@@ -63,17 +63,17 @@
       "n": 3326
     },
     "matches.json": {
-      "v": "50e69408d4",
-      "bytes": 27700,
+      "v": "44fa83f44c",
+      "bytes": 27784,
       "n": 135
     },
     "search.json": {
-      "v": "ad428134e3",
-      "bytes": 816323,
-      "n": 7426
+      "v": "25a55ac3fc",
+      "bytes": 816567,
+      "n": 7429
     },
     "coverage.json": {
-      "v": "475d1d9cb1",
+      "v": "991f357936",
       "bytes": 953,
       "n": 3326
     }
@@ -81,9 +81,9 @@
   "counts": {
     "uoc": 308,
     "collection": 320,
-    "kft": 1176,
-    "kftShorts": 39,
-    "official": 2228,
+    "kft": 1178,
+    "kftShorts": 40,
+    "official": 2229,
     "other": 1,
     "archive": 3326,
     "archiveWithVideo": 3326,
@@ -376,6 +376,26 @@
   "videos": {
     "kftChannel": [
       {
+        "id": "MB9Uagvs-rA",
+        "title": "Why do we accept authority?",
+        "date": "2026-12-25",
+        "thumbnail": "https://i.ytimg.com/vi/MB9Uagvs-rA/mqdefault.jpg",
+        "kind": "extract",
+        "format": "extract",
+        "short": false,
+        "channel": "kft"
+      },
+      {
+        "id": "T3wjWPcco9k",
+        "title": "Nobody is going to help you",
+        "date": "2026-12-24",
+        "thumbnail": "https://i.ytimg.com/vi/T3wjWPcco9k/mqdefault.jpg",
+        "kind": "short",
+        "format": "extract",
+        "short": true,
+        "channel": "kft"
+      },
+      {
         "id": "tbAaALddCvA",
         "title": "Desire",
         "date": "2026-12-23",
@@ -454,29 +474,19 @@
         "format": "extract",
         "short": true,
         "channel": "kft"
-      },
-      {
-        "id": "StobquA4Wyc",
-        "title": "What is the relationship between thought and desire?",
-        "date": "2026-12-16",
-        "thumbnail": "https://i.ytimg.com/vi/StobquA4Wyc/mqdefault.jpg",
-        "kind": "short",
-        "format": "extract",
-        "short": true,
-        "channel": "kft"
-      },
-      {
-        "id": "q6MFFszDNxM",
-        "title": "Urgency of Change - The Krishnamurti Podcast - Ep. 308 - Krishnamurti on The Unknown",
-        "date": "2026-12-16",
-        "thumbnail": "https://i.ytimg.com/vi/q6MFFszDNxM/mqdefault.jpg",
-        "kind": "extract",
-        "format": "extract",
-        "short": false,
-        "channel": "kft"
       }
     ],
     "officialChannel": [
+      {
+        "id": "QMPey4eazWw",
+        "title": "Learning needs leisure",
+        "date": "2026-12-25",
+        "thumbnail": "https://i.ytimg.com/vi/QMPey4eazWw/mqdefault.jpg",
+        "kind": "extract",
+        "format": "extract",
+        "short": false,
+        "channel": "official"
+      },
       {
         "id": "2isErftA-a0",
         "title": "J. Krishnamurti - Rishi Valley 1966 - School Talk (Students) 3 - Will you be swallowed by...",
@@ -564,16 +574,6 @@
         "thumbnail": "https://i.ytimg.com/vi/y-SHooYLhq4/mqdefault.jpg",
         "kind": "full",
         "format": "audio",
-        "short": false,
-        "channel": "official"
-      },
-      {
-        "id": "I8mtfyThRAA",
-        "title": "Listening with a quiet brain",
-        "date": "2026-11-18",
-        "thumbnail": "https://i.ytimg.com/vi/I8mtfyThRAA/mqdefault.jpg",
-        "kind": "extract",
-        "format": "extract",
         "short": false,
         "channel": "official"
       }
