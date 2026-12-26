@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-25T11:15:18.826Z",
+  "generatedAt": "2026-12-26T10:44:59.164Z",
   "files": {
     "podcasts/uoc.json": {
       "v": "3be3375cb7",
@@ -8,9 +8,9 @@
       "n": 308
     },
     "podcasts/collection.json": {
-      "v": "213ac24792",
-      "bytes": 965632,
-      "n": 320
+      "v": "8cfc664bdd",
+      "bytes": 974289,
+      "n": 323
     },
     "videos/kft/index.json": {
       "v": "48671fa565",
@@ -68,9 +68,9 @@
       "n": 135
     },
     "search.json": {
-      "v": "25a55ac3fc",
-      "bytes": 816567,
-      "n": 7429
+      "v": "e3a25babd3",
+      "bytes": 816937,
+      "n": 7433
     },
     "coverage.json": {
       "v": "991f357936",
@@ -80,7 +80,7 @@
   },
   "counts": {
     "uoc": 308,
-    "collection": 320,
+    "collection": 323,
     "kft": 1178,
     "kftShorts": 40,
     "official": 2229,
@@ -221,6 +221,51 @@
       "image": "https://pbcdn1.podbean.com/imglogo/image-logo/22322522/The_Krishnamurti_Collection_-_Smallbqqkw.jpg",
       "episodes": [
         {
+          "key": "c323",
+          "id": "krishnamurticollection.podbean.com/dbe5a334-70f6-3b68-9220-a4a968300480",
+          "number": 323,
+          "title": "323 • Rajghat 1977 (3/3) • Talk 3: Looking Freely",
+          "date": "2026-12-26T06:02:00.000Z",
+          "durationSec": 3947,
+          "audioUrl": "https://mcdn.podbean.com/mf/web/mrizx6y46wunqgtw/0323_9KC3_03_RV77T3_-_Rishi_Valley_1977_-_Public_Talk_3_-_Looking_freely8koge.mp3",
+          "link": "https://krishnamurticollection.podbean.com/e/323-%e2%80%a2-rajghat-1977-33-%e2%80%a2-talk-3-looking-freely/",
+          "description": "Krishnamurti: Can Consciousness Become Aware of Itself?\n\nRajghat 1977, Public Meetings\n\n3/3: Looking Freely\n\nIf I am caught in tradition I cannot possibly see what is actually happening.\n\nIs there an observation without the word?\n\nWhat is the quality of observation when the…",
+          "series": "Rajghat 1977",
+          "seriesId": "rajghat-1977-321",
+          "part": 3,
+          "parts": 3
+        },
+        {
+          "key": "c322",
+          "id": "krishnamurticollection.podbean.com/f574c74a-c79b-3cd2-8523-8f98908a9465",
+          "number": 322,
+          "title": "322 • Rajghat 1977 (2/3) • Talk 2: Listening Without Resistance",
+          "date": "2026-12-26T06:01:00.000Z",
+          "durationSec": 4246,
+          "audioUrl": "https://mcdn.podbean.com/mf/web/g3pb794zeuabqu9m/0322_8DNT_02_RV77T2_-_Rishi_Valley_1977_-_Public_Talk_2_-_Listening_without_resistance8bbtk.mp3",
+          "link": "https://krishnamurticollection.podbean.com/e/322-%e2%80%a2-rajghat-1977-23-%e2%80%a2-talk-2-listening-without-resistance/",
+          "description": "Krishnamurti: Can Consciousness Become Aware of Itself?\n\nRajghat 1977, Public Meetings\n\n2/3: Listening Without Resistance\n\nWhat does it mean to be serious?\n\nIn listening, my whole attention is given to what you are saying, so no interpretation or comparison is possible.\n\nIn…",
+          "series": "Rajghat 1977",
+          "seriesId": "rajghat-1977-321",
+          "part": 2,
+          "parts": 3
+        },
+        {
+          "key": "c321",
+          "id": "krishnamurticollection.podbean.com/f72ac5c8-f294-369b-a17d-9c749e02c0fb",
+          "number": 321,
+          "title": "321 • Rajghat 1977 (1/3) • Talk 1: Is It Possible to Bring About a Mutation in Consciousness?",
+          "date": "2026-12-26T06:00:00.000Z",
+          "durationSec": 4694,
+          "audioUrl": "https://mcdn.podbean.com/mf/web/3bwkud9rgpz6bayy/0321_7NWS_01_RV77T1_-_Rishi_Valley_1977_-_Public_Talk_1_-_Is_it_possible_to_bring_about_a_mutation_in_consciousness_8vrc4.mp3",
+          "link": "https://krishnamurticollection.podbean.com/e/321-%e2%80%a2-rajghat-1977-13-%e2%80%a2-talk-1-is-it-possible-to-bring-about-a-mutation-in-consciousness/",
+          "description": "Krishnamurti: Can Consciousness Become Aware of Itself?\n\nRajghat 1977, Public Meetings\n\n1/3: Is It Possible to Bring About a Mutation in Consciousness?\n\nWhy is it that, in spite of the terrible things that are happening, we don’t seem to change fundamentally?\n\nWe are the world,…",
+          "series": "Rajghat 1977",
+          "seriesId": "rajghat-1977-321",
+          "part": 1,
+          "parts": 3
+        },
+        {
           "key": "c320",
           "id": "krishnamurticollection.podbean.com/686de4e7-66dc-35d3-98ef-14504f696dc5",
           "number": 320,
@@ -323,51 +368,6 @@
           "series": "Madras 1976",
           "seriesId": "madras-1976-307",
           "part": 8,
-          "parts": 8
-        },
-        {
-          "key": "c313",
-          "id": "krishnamurticollection.podbean.com/8b751b26-67dc-3129-b7ae-1a5b8cc1e70b",
-          "number": 313,
-          "title": "313 • Madras 1976 (7/8) • Talk 5: Listening, Learning and Dying",
-          "date": "2026-11-28T06:07:00.000Z",
-          "durationSec": 3889,
-          "audioUrl": "https://mcdn.podbean.com/mf/web/uiqe2u377i7qurq7/0313_7NWS_07_MA76T5_-_Madras_Chennai_1976_-_Public_Talk_5_-_Listening_learning_and_dying7p0jr.mp3",
-          "link": "https://krishnamurticollection.podbean.com/e/313-%e2%80%a2-madras-1976-78-%e2%80%a2-talk-5-listening-learning-and-dying/",
-          "description": "Krishnamurti: Truth Comes When There Is Total Order\n\nMadras 1976, Public Meetings\n\n7/8: Listening, Learning and Dying\n\nCan you listen without comparing?\n\nWe don’t see anything but through the picture which we have created about it.\n\nActing and learning imply the cultivation of…",
-          "series": "Madras 1976",
-          "seriesId": "madras-1976-307",
-          "part": 7,
-          "parts": 8
-        },
-        {
-          "key": "c312",
-          "id": "krishnamurticollection.podbean.com/3b736361-fb91-337f-8b03-dfe3b9441f11",
-          "number": 312,
-          "title": "312 • Madras 1976 (6/8) • Talk 4: Love, Compassion and Sorrow",
-          "date": "2026-11-28T06:06:00.000Z",
-          "durationSec": 3700,
-          "audioUrl": "https://mcdn.podbean.com/mf/web/4x8gfa7q5phmjuxp/0000_6UOC6o132.mp3",
-          "link": "https://krishnamurticollection.podbean.com/e/312-%e2%80%a2-madras-1976-68-%e2%80%a2-talk-4-love-compassion-and-sorrow/",
-          "description": "Krishnamurti: Truth Comes When There Is Total Order\n\nMadras 1976, Public Meetings\n\n6/8: Love, Compassion and Sorrow\n\nDevotion is not love.\n\nWithout the ending of sorrow, there can be no love.\n\nWith the ending of sorrow, compassion comes into being.\n\nLove can only be when there…",
-          "series": "Madras 1976",
-          "seriesId": "madras-1976-307",
-          "part": 6,
-          "parts": 8
-        },
-        {
-          "key": "c311",
-          "id": "krishnamurticollection.podbean.com/dfb3417e-491d-3ec5-9bc0-14710fbb46d7",
-          "number": 311,
-          "title": "311 • Madras 1976 (5/8) • Talk 3: Pleasure and Desire",
-          "date": "2026-11-28T06:05:00.000Z",
-          "durationSec": 4213,
-          "audioUrl": "https://mcdn.podbean.com/mf/web/hyi3eaf9rytcmqnm/0311_5SMD_05_MA76T3_-_Madras_Chennai_1976_-_Public_Talk_3_-_Pleasure_and_desireba78z.mp3",
-          "link": "https://krishnamurticollection.podbean.com/e/311-%e2%80%a2-madras-1976-58-%e2%80%a2-talk-3-pleasure-and-desire/",
-          "description": "Krishnamurti: Truth Comes When There Is Total Order\n\nMadras 1976, Public Meetings\n\n5/8: Pleasure and Desire\n\nWhat is the right thing to do in life?\n\nCan there be right action when there is fear?\n\nDesire arises when there is fragmentary perception of the senses.\n\nWhen there is a…",
-          "series": "Madras 1976",
-          "seriesId": "madras-1976-307",
-          "part": 5,
           "parts": 8
         }
       ]
